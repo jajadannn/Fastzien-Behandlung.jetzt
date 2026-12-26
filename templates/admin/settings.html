@@ -5,28 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Einstellungen – Admin</title>
   <link rel="icon" href="/favicon.v1.ico">
-  <link rel="stylesheet" href="/static/css/main.css?v=33">
-  <link rel="stylesheet" href="/static/css/admin.css?v=1">
+  <link rel="stylesheet" href="/static/css/main.css?v=34">
+  <link rel="stylesheet" href="/static/css/admin.css?v=2">
 </head>
 <body>
   <nav class="skip-navigation" aria-label="Seiteneinstieg"><a class="skip-link" href="#main-content">Zum Inhalt</a></nav>
 
   {% include "_icon_sprite.html" %}
-  <nav class="admin-nav">
-    <a href="/" class="admin-logo"><picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img src="/static/images/logo-240.png" alt="" height="30"></picture><span>Admin</span></a>
-    <div class="admin-nav-links">
-      <a href="/admin">Übersicht</a>
-      <a href="/admin/customers">Kunden</a>
-      <a href="/admin/appointments">Termine</a>
-      <a href="/admin/payments">Zahlungen</a>
-      <a href="/admin/stats">Statistiken</a>
-      <a href="/admin/faq">FAQ</a>
-      <a href="/admin/reviews">Bewertungen</a>
-      <a href="/admin/settings" class="active" aria-current="page">Einstellungen</a>
-      <a href="/" class="nav-site" aria-label="Website öffnen"><svg class="icon"><use href="#icon-globe" xlink:href="#icon-globe"/></svg></a>
-      <a href="/logout" class="nav-logout" style="text-decoration: none;">Abmelden</a>
-    </div>
-  </nav>
+  {% set page = "settings" %}{% include "_admin_nav.html" %}
   <noscript><p class="script-fallback">Diese Funktion benötigt JavaScript. Für Hilfe und Terminabstimmung erreichst du die Praxis über <a href="/impressum">Telefon oder E-Mail</a>. <a href="/widerruf">Vertrag widerrufen</a> funktioniert auch ohne JavaScript.</p></noscript>
   <main tabindex="-1" id="main-content" class="admin-main">
     <div class="admin-container portal-narrow">
@@ -35,6 +21,7 @@
 
       <div id="msg" class="portal-success" style="display:none" role="alert"></div>
 
+      {% if settings.calendar_error_since %}<div class="auth-error admin-alert" role="status"><strong>Die Online-Buchung ist gestört.</strong> <a href="#kalender">Zur Kalender-Verbindung</a></div>{% endif %}
       <form id="settings-form" class="portal-form">
         <h2>Preise</h2>
         <div class="form-row">
@@ -52,10 +39,9 @@
         </div>
 
         <h2>Öffnungszeiten</h2>
-        <div class="form-group"><label for="field-hours_weekday">Wochentags</label><input id="field-hours_weekday" type="text" name="hours_weekday" value="{{ settings.hours_weekday | default(value='Mo–Fr: 16:00–22:00 Uhr') }}"></div>
-        <div class="form-group"><label for="field-hours_saturday">Samstag</label><input id="field-hours_saturday" type="text" name="hours_saturday" value="{{ settings.hours_saturday | default(value='Sa: 9:00–19:00 Uhr') }}"></div>
-        <div class="form-group"><label for="field-hours_stripe">Zeile (Fusszeile)</label><input id="field-hours_stripe" type="text" name="hours_stripe" value="{{ settings.hours_stripe | default(value='Mo–Fr 16:00–22:00 Uhr · Sa 9:00–19:00 Uhr') }}"></div>
-        <div class="form-group"><label for="field-hours_stripe_short">Kurzform</label><input id="field-hours_stripe_short" type="text" name="hours_stripe_short" value="{{ settings.hours_stripe_short | default(value='Mo–Fr 16–22 Uhr · Sa 9–19 Uhr') }}"></div>
+        <p id="hours-help"><small>Diese Texte stehen auf der Website und legen zugleich fest, welche Termine online buchbar sind. Schreibe genau einen Zeitraum, zum Beispiel „Mo–Fr 5:00–23:30 Uhr“, oder „Sa geschlossen“. Sonntag ist immer geschlossen.</small></p>
+        <div class="form-group"><label for="field-hours_weekday">Montag bis Freitag</label><input id="field-hours_weekday" type="text" name="hours_weekday" aria-describedby="hours-help" value="{{ settings.hours_weekday | default(value='Mo–Fr 5:00–23:30 Uhr') }}"></div>
+        <div class="form-group"><label for="field-hours_saturday">Samstag</label><input id="field-hours_saturday" type="text" name="hours_saturday" aria-describedby="hours-help" value="{{ settings.hours_saturday | default(value='Sa 5:00–23:30 Uhr') }}"></div>
         <div class="form-group"><label for="field-appointment_duration_min">Terminlänge (Minuten)</label><input id="field-appointment_duration_min" type="text" name="appointment_duration_min" value="{{ settings.appointment_duration_min | default(value='90') }}"></div>
         <div class="form-group">
           <label for="field-appointment_break_min">Pause zwischen Terminen (Minuten) <small style="color:var(--text-light); font-weight:400">– 0 = kein Puffer</small></label>
@@ -99,12 +85,17 @@
         <h2>Stornierung</h2>
         <div class="form-group"><label for="field-cancellation_hours">Stornierungsfrist (Stunden)</label><input id="field-cancellation_hours" type="text" name="cancellation_hours" value="{{ settings.cancellation_hours | default(value='24') }}"></div>
 
-        <h2>Nextcloud Kalender-Verbindung</h2>
+        <h2 id="kalender">Nextcloud Kalender-Verbindung</h2>
 
         {% if settings.nextcloud_access_token %}
         <!-- ── Verbunden ───────────────────────────────────────────── -->
-        <div style="padding:14px 18px; background:#f0fdf4; border:1px solid #86efac; border-radius:10px; margin-bottom:16px;">
-          <strong style="color:#166534; display:inline-flex; align-items:center; gap:6px;"><svg class="icon" style="width:16px;height:16px"><use href="#icon-verified" xlink:href="#icon-verified"/></svg> Verbunden mit Nextcloud</strong>
+        {% if settings.calendar_error_since %}
+        <div class="auth-error admin-alert" role="alert">
+          <strong>Kalender nicht erreichbar seit {{ settings.calendar_error_since | from_utc(format="%d.%m.%Y, %H:%M") }} Uhr.</strong> So lange kann niemand online buchen. Klicke auf „Neu verbinden“ und stimme in Nextcloud zu.
+        {% else %}
+        <div class="portal-success">
+          <strong class="icon-label"><svg class="icon" style="width:16px;height:16px"><use href="#icon-verified" xlink:href="#icon-verified"/></svg> Verbunden, gerade geprüft</strong>
+        {% endif %}
           {% if settings.nextcloud_base_url %}<br><span style="font-size:.85rem; color:#555;">{{ settings.nextcloud_base_url }}</span>{% endif %}
           {% if settings.nextcloud_all_calendar_urls %}
           <br><span style="font-size:.85rem; color:#555;">Kalender erkannt: {{ settings.nextcloud_all_calendar_urls | split(pat=",") | length }}</span>
@@ -126,13 +117,14 @@
         {% endif %}
 
         <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:8px;">
-          <button type="button" onclick="disconnectNextcloud()"
-            style="display:inline-flex; align-items:center; gap:8px; padding:9px 20px; background:#ef4444; color:#fff; border:none; border-radius:50px; font-family:inherit; font-size:.9rem; font-weight:600; cursor:pointer;">
+          <a href="/admin/nextcloud/connect" class="btn-small btn-connect">Neu verbinden</a>
+          <button type="button" onclick="disconnectNextcloud()" class="btn-small btn-danger icon-label">
             <svg class="icon" style="width:16px;height:16px"><use href="#icon-plug" xlink:href="#icon-plug"/></svg> Verbindung trennen
           </button>
         </div>
 
         {% else %}
+        {% if settings.calendar_error_since %}<div class="auth-error admin-alert" role="alert"><strong>Kalender nicht erreichbar seit {{ settings.calendar_error_since | from_utc(format="%d.%m.%Y, %H:%M") }} Uhr.</strong> So lange kann niemand online buchen. Prüfe CalDAV-URL und App-Passwort.</div>{% endif %}
         <!-- ── Nicht verbunden ────────────────────────────────────── -->
         <p style="font-size:13px; color:var(--text-light); margin-bottom:14px;">
           Registriere zuerst eine OAuth2-App in Nextcloud unter <em>Einstellungen → Verwaltung → Sicherheit → OAuth&nbsp;2.0-Clients</em>.
@@ -157,7 +149,7 @@
             style="display:inline-flex; align-items:center; gap:8px; padding:10px 22px; background:var(--sky-dark); color:#fff; border:none; border-radius:50px; font-family:inherit; font-size:.9rem; font-weight:600; cursor:pointer; transition:background .2s;">
             <svg class="icon" style="width:16px;height:16px"><use href="#icon-link" xlink:href="#icon-link"/></svg> Mit Nextcloud verbinden
           </button>
-          <span id="connect-hint" style="font-size:.85rem; color:var(--text-light);">Einstellungen zuerst speichern, dann verbinden.</span>
+          <span id="connect-hint" style="font-size:.85rem; color:var(--text-light);">Deine Eingaben werden dabei gespeichert.</span>
         </div>
 
         <details style="margin-top:20px;">
@@ -181,6 +173,7 @@
         </details>
         {% endif %}
 
+        <div id="save-msg" role="alert" style="display:none"></div>
         <button type="submit" class="auth-btn" style="margin-top:24px"><svg class="icon"><use href="#icon-save" xlink:href="#icon-save"/></svg> Einstellungen speichern</button>
       </form>
     </div>
@@ -208,30 +201,24 @@
       }
     })();
 
-    async function connectNextcloud() {
-      // Save current form data first, then redirect
-      const data = {};
-      new FormData(document.getElementById('settings-form')).forEach((v, k) => data[k] = v);
-      await fetch('/api/admin/settings', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(data)
-      });
-      location.href = '/admin/nextcloud/connect';
+    // Returns true when saved; otherwise the reason is shown next to the save button.
+    async function saveSettings() {
+      const box = document.getElementById('save-msg');
+      const show = (text, ok) => { box.className = ok ? 'portal-success' : 'auth-error'; box.textContent = text; box.style.display = 'block'; };
+      try {
+        const res = await fetch('/api/admin/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(Object.fromEntries(new FormData(document.getElementById('settings-form')))) });
+        const data = await res.json();
+        if (data.success) { show('Einstellungen gespeichert.', true); return true; }
+        show(data.error || 'Die Einstellungen wurden nicht gespeichert. Bitte prüfe deine Eingaben.', false);
+      } catch (err) { show('Verbindungsfehler. Die Einstellungen wurden nicht gespeichert.', false); }
+      return false;
     }
 
-    document.getElementById('settings-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const data = {};
-      new FormData(e.target).forEach((v, k) => data[k] = v);
-      const res = await fetch('/api/admin/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
-      if ((await res.json()).success) {
-        const msg = document.getElementById('msg');
-        msg.textContent = '✓ Einstellungen gespeichert!';
-        msg.style.display = 'block';
-        setTimeout(() => msg.style.display = 'none', 3000);
-      }
-    });
+    async function connectNextcloud() {
+      if (await saveSettings()) location.href = '/admin/nextcloud/connect';
+    }
+
+    document.getElementById('settings-form').addEventListener('submit', e => { e.preventDefault(); saveSettings(); });
 
     async function testCaldav() {
       const btn = document.getElementById('test-caldav-btn');
@@ -259,9 +246,9 @@
       }
     }
   </script>
-  <script src="/static/js/admin.js?v=6"></script>
+  <script src="/static/js/admin.js?v=7"></script>
   {% include "_service_footer.html" %}
-  <script src="/static/js/accessibility.js" defer></script>
+  <script src="/static/js/accessibility.js?v=2" defer></script>
   <script src="/static/js/main.js?v=4" defer></script>
 </body>
 </html>

@@ -13,7 +13,7 @@
 
   <link rel="preload" href="/fonts/cormorant-garamond-normal-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/dm-sans-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/main.css?v=33">
+  <link rel="stylesheet" href="/static/css/main.css?v=34">
 
   <style>
     .back-link{display:inline-flex;align-items:center;gap:8px;color:rgba(255,255,255,0.85);text-decoration:none;font-size:.86rem;padding:5px 14px;border-radius:50px;transition:all .2s;border:1px solid rgba(255,255,255,0.3)}
@@ -54,17 +54,7 @@
   <nav class="skip-navigation" aria-label="Seiteneinstieg"><a class="skip-link" href="#main-content">Zum Inhalt</a></nav>
 
 
-  <nav class="topbar" aria-label="Hauptnavigation">
-    <a class="topbar-logo" href="/">
-      <picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img
-        src="/static/images/logo-240.png"
-        alt="Faszienbehandlung Thilo Seifried"
-        width="92"
-        height="38"></picture>
-      <span class="topbar-brand">Thilo Seifried · Gantke® Methode</span>
-    </a>
-    <a class="back-link" href="/">← Zurück zur Startseite</a>
-  </nav>
+  {% set page = "legal" %}{% include "_topbar.html" %}
 
   <main tabindex="-1" id="main-content">
   <div class="page-hero">
@@ -142,7 +132,7 @@
     <div class="imp-section" id="imp-urheber">
       <h2>Urheberrecht</h2>
       <p>Die durch den Seitenbetreiber erstellten Inhalte und Werke auf diesen Seiten unterliegen dem deutschen Urheberrecht. Die Vervielfältigung, Bearbeitung, Verbreitung und jede Art der Verwertung außerhalb der Grenzen des Urheberrechtes bedürfen der schriftlichen Zustimmung des jeweiligen Autors bzw. Erstellers.</p>
-      <p>Downloads und Kopien dieser Seite sind nur für den privaten, nicht kommerziellen Gebrauch gestattet. Soweit die Inhalte auf dieser Seite nicht vom Betreiber erstellt wurden, werden die Urheberrechte Dritter beachtet. Insbesondere werden Inhalte Dritter als solche gekennzeichnet. Sollten Sie trotzdem auf eine Urheberrechtsverletzung aufmerksam werden, bitte ich um einen entsprechenden Hinweis. Bei Bekanntwerden von Rechtsverletzungen werde ich derartige Inhalte umgehend entfernen.</p>
+      <p>Downloads und Kopien dieser Seite sind nur für den privaten, nicht kommerziellen Gebrauch gestattet. Soweit die Inhalte auf dieser Seite nicht vom Betreiber erstellt wurden, werden die Urheberrechte Dritter beachtet. Insbesondere werden Inhalte Dritter als solche gekennzeichnet. Solltest du trotzdem auf eine Urheberrechtsverletzung aufmerksam werden, bitte ich um einen entsprechenden Hinweis. Bei Bekanntwerden von Rechtsverletzungen werde ich derartige Inhalte umgehend entfernen.</p>
 
       <div class="info-box">
         <p>Quelle: <a href="https://www.e-recht24.de" target="_blank" rel="noopener noreferrer">eRecht24</a> – angepasst für Thilo Seifried, Gantke® Faszienbehandlung {{ settings.address_city | default(value="Rottweil") }}.</p>
@@ -160,7 +150,7 @@
     </div>
   </footer>
 
-  <script src="/static/js/accessibility.js" defer></script>
+  <script src="/static/js/accessibility.js?v=2" defer></script>
   <script src="/static/js/main.js?v=4" defer></script>
 </body>
 </html>

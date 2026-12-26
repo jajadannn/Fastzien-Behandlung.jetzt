@@ -19,9 +19,20 @@ pub async fn information(req: actix_web::HttpRequest, tmpl: web::Data<Tera>, db:
     let mut ctx = tera::Context::new();
     let settings = SiteSetting::get_public(&conn).unwrap_or_default();
     ctx.insert("settings", &settings);
-    ctx.insert("withdrawal_text", &withdrawal_text(&settings));
+    ctx.insert("withdrawal_parts", &with_headings(&withdrawal_text(&settings)));
     ctx.insert("accessibility", &(req.path() == "/barrierefreiheit"));
     render(&tmpl, "legal.html", &ctx)
+}
+
+/// Splits the plain text used in e-mails at its section titles, so the page has real headings.
+fn with_headings(text: &str) -> Vec<(String, String)> {
+    let mut parts = vec![(String::new(), String::new())];
+    for line in text.lines() {
+        if ["Folgen des Widerrufs", "Muster-Widerrufsformular"].contains(&line) { parts.push((line.to_owned(), String::new())); continue; }
+        if let Some(part) = parts.last_mut() { part.1.push_str(line); part.1.push('\n'); }
+    }
+    for part in &mut parts { part.1 = part.1.trim().to_owned(); }
+    parts
 }
 
 pub async fn withdrawal_page(tmpl: web::Data<Tera>) -> HttpResponse {

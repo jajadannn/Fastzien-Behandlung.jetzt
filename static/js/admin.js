@@ -19,10 +19,19 @@ async function markPaid(paymentId) {
   }
 }
 
-function openCancelModal(id) {
+function showCancelError(message) {
+  const box = document.getElementById('cancel-error');
+  box.textContent = message || '';
+  box.style.display = message ? 'block' : 'none';
+}
+
+function openCancelModal(id, name, when) {
   document.getElementById('cancel-appointment-id').value = id;
+  document.getElementById('cancel-who').textContent = name;
+  document.getElementById('cancel-when').textContent = when;
   document.getElementById('cancel-suggest-1').value = '';
   document.getElementById('cancel-suggest-2').value = '';
+  showCancelError();
   document.getElementById('cancel-modal-overlay').classList.add('active');
 }
 
@@ -32,18 +41,9 @@ function closeCancelModal() {
 
 async function confirmCancelWithSuggestions() {
   const id = document.getElementById('cancel-appointment-id').value;
-  const s1 = document.getElementById('cancel-suggest-1').value;
-  const s2 = document.getElementById('cancel-suggest-2').value;
-  
-  const slots = [];
-  if (s1) {
-    const d1 = new Date(s1);
-    slots.push(d1.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
-  }
-  if (s2) {
-    const d2 = new Date(s2);
-    slots.push(d2.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
-  }
+  // The server reads the plain date-time value of the fields and formats it for the e-mail.
+  const slots = ['cancel-suggest-1', 'cancel-suggest-2'].map(field => document.getElementById(field).value).filter(Boolean);
+  showCancelError();
 
   const btn = document.getElementById('btn-cancel-confirm');
   btn.querySelector('.btn-text').style.display = 'none';
@@ -60,12 +60,10 @@ async function confirmCancelWithSuggestions() {
     if (data.success) {
       window.location.href = window.location.pathname + '?t=' + Date.now();
     } else {
-      alert(data.error || 'Fehler beim Stornieren');
-      closeCancelModal();
+      showCancelError(data.error || 'Der Termin konnte nicht storniert werden.');
     }
   } catch (err) {
-    alert('Verbindungsfehler');
-    closeCancelModal();
+    showCancelError('Verbindungsfehler. Bitte versuche es erneut.');
   } finally {
     btn.querySelector('.btn-text').style.display = 'inline';
     btn.querySelector('.btn-loader').style.display = 'none';
@@ -77,19 +75,12 @@ function addSuggestSlot() {
   const container = document.getElementById('suggest-slots');
   const row = document.createElement('div');
   row.className = 'suggest-slot-row';
-  row.innerHTML = '<input type="datetime-local" class="suggest-input"><button onclick="this.parentElement.remove()" class="btn-small btn-danger">✕</button>';
+  row.innerHTML = '<input type="datetime-local" class="suggest-input" aria-label="Weiterer Terminvorschlag"><button type="button" onclick="this.parentElement.remove()" class="btn-small btn-danger" aria-label="Vorschlag entfernen">✕</button>';
   container.appendChild(row);
 }
 
 async function sendSuggestion(customerId) {
-  const inputs = document.querySelectorAll('.suggest-input');
-  const slots = [];
-  inputs.forEach(function(input) {
-    if (input.value) {
-      const d = new Date(input.value);
-      slots.push(d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
-    }
-  });
+  const slots = Array.from(document.querySelectorAll('.suggest-input')).map(input => input.value).filter(Boolean);
 
   if (slots.length === 0) {
     alert('Bitte mindestens einen Termin auswählen');
@@ -104,6 +95,7 @@ async function sendSuggestion(customerId) {
     });
     const data = await res.json();
     if (data.success) {
+      document.querySelectorAll('.suggest-input').forEach(input => { input.value = ''; });
       alert('Terminvorschläge per E-Mail gesendet!');
     } else {
       alert(data.error || 'Fehler');

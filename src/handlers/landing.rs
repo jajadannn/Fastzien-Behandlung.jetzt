@@ -173,6 +173,7 @@ pub async fn topic(req: HttpRequest, tmpl: web::Data<Tera>, db: web::Data<Mutex<
     ctx.insert("title", &localize(title));
     ctx.insert("description", &localize(description));
     ctx.insert("sections", &sections);
+    insert_offer(&mut ctx, &settings);
     ctx.insert("settings", &settings);
     match tmpl.render("marketing_topic.html", &ctx) {
         Ok(body) => HttpResponse::Ok().content_type("text/html; charset=utf-8").body(body),

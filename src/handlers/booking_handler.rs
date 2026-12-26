@@ -1,11 +1,12 @@
 use actix_web::{web, HttpRequest, HttpResponse};
 use rusqlite::Connection;
 use std::sync::Mutex;
-use chrono::{NaiveDateTime, NaiveDate, NaiveTime, Duration, Datelike, Weekday};
+use chrono::{NaiveDateTime, NaiveDate, NaiveTime, Duration, Datelike};
 
 use crate::auth;
 use crate::config::Config;
 use crate::email::EmailService;
+use crate::hours::OpeningHours;
 use crate::models::appointment::{Appointment, BookingForm, RescheduleForm, WaitlistEntry};
 use crate::models::payment::{Payment, CreditPackage};
 use crate::models::customer::Customer;
@@ -91,14 +92,14 @@ pub(crate) async fn complete_booking(
     }
     if start - now < Duration::hours(24) {
         return HttpResponse::BadRequest().json(serde_json::json!({
-            "error": "Termine können frühestens 24 Stunden im Voraus gebucht werden"
+            "error": "Termine können nur mindestens 24 Stunden im Voraus gebucht werden"
         }));
     }
 
     {
         let conn = db.lock().unwrap_or_else(|e| e.into_inner());
         let pause = SiteSetting::get_or_default(&conn, "appointment_break_min", "0").parse().unwrap_or(0);
-        if !valid_booking_window(&form.date, &form.time, duration_min, pause) {
+        if !valid_booking_window(&form.date, &form.time, duration_min, pause, &OpeningHours::load(&conn)) {
             return HttpResponse::BadRequest().json(serde_json::json!({"error":"Bitte wähle einen verfügbaren Termin aus dem Kalender."}));
         }
     }
@@ -205,13 +206,16 @@ pub(crate) async fn complete_booking(
     let public_settings = SiteSetting::get_public(&tx).unwrap_or_default();
     let withdrawal = super::legal::withdrawal_text(&public_settings);
     let name = guest.as_ref().map(|g| format!("{} {}",g.first_name,g.last_name)).unwrap_or_else(|| customer.full_name());
-    let practice_address = format!("{}, {} {}",SiteSetting::get_or_default(&tx,"address_street","Im Kapellenösch 9"),SiteSetting::get_or_default(&tx,"address_zip","78628"),SiteSetting::get_or_default(&tx,"address_city","Rottweil"));
-    let location = if is_home_visit { guest.as_ref().map(|g| format!("{}, {} {}",g.street,g.zip_code,g.city)).unwrap_or_else(|| customer.full_address()) } else { practice_address.clone() };
-    let receipt = format!("Verbindliche Buchungsbestätigung\nBuchungsnummer: {}\nName: {}\nTermin: {} um {} Uhr (Europe/Berlin)\nOrt: {}\nLeistung: Gantke® Faszienbehandlung, Wellness- und Körperarbeit mit Vorgespräch und Übungen\nDauer: ca. {} Minuten\nGesamtpreis: {:.2} EUR\n{}\nZahlung bar oder per Überweisung, keine Vorauszahlung. Keine Erstattung durch Krankenkassen oder Versicherungen.\nReguläre Absage bis {} Stunden vor dem Termin per Portal, Telefon oder E-Mail. Das gesetzliche Widerrufsrecht bleibt unberührt.\nAnbieter: Thilo Seifried, {}\nKontakt: {} / {}\nBuchungsbedingungen: https://faszienbehandlung.jetzt/buchungsbedingungen\nVersion: {}\nZustimmung zum vorzeitigen Leistungsbeginn / Kenntnis des Erlöschens bei vollständiger Leistung: {}\n\n{}",
-        appointment_id,name,date.format("%d.%m.%Y"),time.format("%H:%M"),location,duration_min,total,
-        if active_credits.is_empty() { "Keine Guthabenverrechnung." } else { "Eine Sitzung deiner vorhandenen Karte wird verwendet. Abrechnung zum hinterlegten Kartentarif; der Gesamtpreis umfasst eine ggf. gewählte Fahrtpauschale." },
-        SiteSetting::get_or_default(&tx,"cancellation_hours","24"),practice_address,
-        SiteSetting::get_or_default(&tx,"phone","+49 152 34 00 72 25"),SiteSetting::get_or_default(&tx,"email_contact","termin@faszienbehandlung.jetzt"),super::legal::TERMS_VERSION,form.early_start_requested,withdrawal);
+    let practice_address = SiteSetting::practice_address(&tx);
+    let location = if is_home_visit { guest.as_ref().map(|g| format!("Hausbesuch, {}, {} {}",g.street,g.zip_code,g.city)).unwrap_or_else(|| format!("Hausbesuch, {}", customer.full_address())) } else { format!("Praxis, {practice_address}") };
+    let first_name = guest.as_ref().map(|g| g.first_name.as_str()).unwrap_or(&customer.first_name);
+    let receipt = booking_receipt(&BookingReceipt {
+        first_name, name: &name, number: appointment_id, start, location: &location, duration_min, total,
+        with_credit: !active_credits.is_empty(), has_portal: guest.is_none(), early_start: form.early_start_requested,
+        cancellation_hours: &SiteSetting::get_or_default(&tx,"cancellation_hours","24"), practice_address: &practice_address,
+        phone: &SiteSetting::get_or_default(&tx,"phone","+49 152 34 00 72 25"), email: &SiteSetting::get_or_default(&tx,"email_contact","termin@faszienbehandlung.jetzt"),
+        withdrawal: &withdrawal,
+    });
     if tx.execute("INSERT INTO booking_terms(appointment_id,version,early_start_requested,agreed_total,duration_min,terms_text) VALUES(?1,?2,?3,?4,?5,?6)", rusqlite::params![appointment_id,super::legal::TERMS_VERSION,form.early_start_requested,total,duration_min,receipt]).is_err()
         || crate::email::enqueue_text(&tx,&customer.email,"Verbindliche Buchungsbestätigung",&receipt).is_err() {
         return super::api::internal_error("persist booking confirmation");
@@ -241,7 +245,7 @@ pub(crate) async fn complete_booking(
         crate::email::dispatch_outbox(outbox_db,es.clone()).await;
         es.send_admin_booking_notification(
             &admin_email, &cust_name, &cust_phone, &customer_address,
-            &date_str2, &time_str2, &notes_owned, is_home_visit,
+            &date_str2, &time_str2, &notes_owned, is_home_visit, None,
         );
         if !push_url.is_empty() {
             let (url, user, pass, token) = match &push_auth {
@@ -337,7 +341,7 @@ pub async fn api_cancel(
 
     let es = email_service.get_ref().clone();
     let email = customer.email.clone();
-    let name = customer.full_name();
+    let name = customer.first_name.clone();
     let start_time = appointment.start_time.clone();
     drop(conn);
 
@@ -412,42 +416,27 @@ pub async fn api_available_slots(
                 (crate::caldav::CalDavAuth::Basic { user: caldav_user, pass: caldav_pass }, urls)
             };
 
-        let weekday = date.weekday();
-        let (start_hour, end_hour): (i64, i64) = match weekday {
-            Weekday::Mon | Weekday::Tue | Weekday::Wed | Weekday::Thu | Weekday::Fri => (16, 22),
-            Weekday::Sat => (9, 19),
-            Weekday::Sun => return HttpResponse::Ok().json(serde_json::json!({"slots": []})),
+        let hours = OpeningHours::load(&conn);
+        let Some((open, close)) = hours.on(date.weekday()) else {
+            return HttpResponse::Ok().json(serde_json::json!({"slots": []}));
         };
 
         let mut candidates = Vec::new();
-        let mut current_minutes: i64 = start_hour * 60;
-
-        loop {
-            let h = (current_minutes / 60) as u32;
-            let m = (current_minutes % 60) as u32;
-            if h as i64 >= end_hour { break; }
-
-            let start_time = NaiveDateTime::new(date, NaiveTime::from_hms_opt(h, m, 0).unwrap());
+        for minute in (open..=close - duration_min).step_by(slot_step as usize) {
+            let start_time = NaiveDateTime::new(date, NaiveTime::MIN) + Duration::minutes(minute);
             let end_time = start_time + Duration::minutes(duration_min);
-
-            let closing = NaiveDateTime::new(date, NaiveTime::from_hms_opt(end_hour as u32, 0, 0).unwrap());
-            if end_time > closing { break; }
-
-            if valid_booking_window(date_str, &start_time.format("%H:%M").to_string(), duration_min, break_min) {
-                let start_str = start_time.format("%Y-%m-%d %H:%M:%S").to_string();
-                let end_str = end_time.format("%Y-%m-%d %H:%M:%S").to_string();
-
-                if Appointment::is_slot_available(&conn, &start_str, &end_str).unwrap_or(false) {
-                    candidates.push(Candidate {
-                        start: start_time,
-                        end: end_time,
-                        time_str: start_time.format("%H:%M").to_string(),
-                        display: format!("{} – {}", start_time.format("%H:%M"), end_time.format("%H:%M")),
-                    });
-                }
+            let time_str = start_time.format("%H:%M").to_string();
+            if !valid_booking_window(date_str, &time_str, duration_min, break_min, &hours) { continue; }
+            let start_str = start_time.format("%Y-%m-%d %H:%M:%S").to_string();
+            let end_str = end_time.format("%Y-%m-%d %H:%M:%S").to_string();
+            if Appointment::is_slot_available(&conn, &start_str, &end_str).unwrap_or(false) {
+                candidates.push(Candidate {
+                    start: start_time,
+                    end: end_time,
+                    display: format!("{} – {}", time_str, end_time.format("%H:%M")),
+                    time_str,
+                });
             }
-
-            current_minutes += slot_step;
         }
 
         (candidates, slot_auth, slot_urls)
@@ -461,6 +450,7 @@ pub async fn api_available_slots(
                 if let Some(tok) = crate::handlers::oauth_handler::ensure_valid_token(&db).await {
                     crate::caldav::CalDavAuth::Bearer(tok)
                 } else {
+                    note_outage(&db);
                     return HttpResponse::ServiceUnavailable().json(serde_json::json!({"error":"Die Kalenderverbindung ist abgelaufen oder wurde getrennt. Bitte versuche es später erneut."}));
                 }
             }
@@ -468,7 +458,7 @@ pub async fn api_available_slots(
         };
         match crate::caldav::fetch_busy_periods_multi(&slot_urls, &auth, &date).await {
             Ok(busy) => busy,
-            Err(_) => return HttpResponse::ServiceUnavailable().json(serde_json::json!({"error":"Der Kalender kann gerade nicht geprüft werden. Bitte versuche es später erneut."})),
+            Err(_) => { note_outage(&db); return HttpResponse::ServiceUnavailable().json(serde_json::json!({"error":"Der Kalender kann gerade nicht geprüft werden. Bitte versuche es später erneut."})); }
         }
     } else {
         vec![]
@@ -485,6 +475,11 @@ pub async fn api_available_slots(
         .append_header(("Cache-Control", "no-store, no-cache, must-revalidate"))
         .append_header(("Pragma", "no-cache"))
         .json(serde_json::json!({"slots": slots}))
+}
+
+/// The admin area shows the outage right away instead of at the next check.
+fn note_outage(db: &Mutex<Connection>) {
+    crate::calendar_health::record(&db.lock().unwrap_or_else(|e| e.into_inner()), false);
 }
 
 /// POST /api/appointments/{id}/reschedule — move the existing booking atomically.
@@ -543,7 +538,7 @@ pub async fn api_reschedule(
 
         let duration_min: i64 = SiteSetting::get_or_default(&conn, "appointment_duration_min", "90").parse().unwrap_or(90);
         let pause: i64 = SiteSetting::get_or_default(&conn, "appointment_break_min", "0").parse().unwrap_or(0);
-        if !valid_booking_window(&form.date, &form.time, duration_min, pause) {
+        if !valid_booking_window(&form.date, &form.time, duration_min, pause, &OpeningHours::load(&conn)) {
             return HttpResponse::BadRequest().json(serde_json::json!({"error":"Bitte wähle einen verfügbaren Termin aus dem Kalender."}));
         }
         let access_token = SiteSetting::get_or_default(&conn, "nextcloud_access_token", "");
@@ -574,7 +569,7 @@ pub async fn api_reschedule(
         return HttpResponse::BadRequest().json(serde_json::json!({"error": "Neuer Termin muss in der Zukunft liegen"}));
     }
     if new_start - now < Duration::hours(24) {
-        return HttpResponse::BadRequest().json(serde_json::json!({"error": "Termine können frühestens 24 Stunden im Voraus gebucht werden"}));
+        return HttpResponse::BadRequest().json(serde_json::json!({"error": "Termine können nur mindestens 24 Stunden im Voraus gebucht werden"}));
     }
 
     // Phase 2: CalDAV conflict check for new slot
@@ -620,6 +615,8 @@ pub async fn api_reschedule(
     let admin_email = config.admin_email.clone();
     let es = email_service.get_ref().clone();
     let cust_email = customer.email.clone();
+    let first_name = customer.first_name.clone();
+    let old_time = crate::display::format_date(&old_appointment.start_time, "%d.%m.%Y um %H:%M Uhr");
     let cust_name = customer.full_name();
     let cust_phone = customer.phone.clone();
     let cust_addr = customer.full_address();
@@ -629,8 +626,8 @@ pub async fn api_reschedule(
     let push_auth = caldav_auth.clone();
 
     tokio::spawn(async move {
-        es.send_appointment_confirmation(&cust_email, &cust_name, &date_str, &time_str, is_home_visit, duration_min);
-        es.send_admin_booking_notification(&admin_email, &cust_name, &cust_phone, &cust_addr, &date_str, &time_str, &notes_owned, is_home_visit);
+        es.send_appointment_rescheduled(&cust_email, &first_name, &old_time, &date_str, &time_str, is_home_visit, duration_min);
+        es.send_admin_booking_notification(&admin_email, &cust_name, &cust_phone, &cust_addr, &date_str, &time_str, &notes_owned, is_home_visit, Some(&old_time));
         // PUT replaces the same event because the booking keeps its identity.
         if !push_url.is_empty() {
             match &push_auth {
@@ -661,6 +658,10 @@ pub async fn api_waitlist_add(
         Some(c) => c,
         None => return HttpResponse::Unauthorized().json(serde_json::json!({"error": "Nicht angemeldet"})),
     };
+    let today = chrono::Utc::now().with_timezone(&chrono_tz::Europe::Berlin).date_naive();
+    if !NaiveDate::parse_from_str(&form.date, "%Y-%m-%d").is_ok_and(|date| date > today) {
+        return HttpResponse::BadRequest().json(serde_json::json!({"error": "Bitte wähle ein Datum ab morgen."}));
+    }
     let conn = db.lock().unwrap_or_else(|e| e.into_inner());
     match WaitlistEntry::add(&conn, claims.sub, &form.date) {
         Ok(_) => HttpResponse::Ok().json(serde_json::json!({"success": true})),
@@ -686,12 +687,40 @@ pub async fn api_waitlist_remove(
     }
 }
 
+struct BookingReceipt<'a> {
+    first_name: &'a str,
+    name: &'a str,
+    number: i64,
+    start: NaiveDateTime,
+    location: &'a str,
+    duration_min: i64,
+    total: f64,
+    with_credit: bool,
+    has_portal: bool,
+    early_start: bool,
+    cancellation_hours: &'a str,
+    practice_address: &'a str,
+    phone: &'a str,
+    email: &'a str,
+    withdrawal: &'a str,
+}
+
+/// The confirmation e-mail: the appointment first, the contract details after it.
+fn booking_receipt(b: &BookingReceipt) -> String {
+    let credit = if b.with_credit { "Eine Sitzung deines Paketguthabens wird verwendet. Abgerechnet wird der vereinbarte Paketpreis; eine gewählte Fahrtpauschale ist im Gesamtpreis enthalten.\n" } else { "" };
+    let channels = if b.has_portal { "im Kundenportal, telefonisch oder per E-Mail" } else { "telefonisch oder per E-Mail" };
+    let early_start = if b.early_start { "\nVorzeitiger Leistungsbeginn: Du hast ausdrücklich verlangt, dass die Leistung vor Ablauf der Widerrufsfrist beginnt. Dir ist bekannt, dass dein Widerrufsrecht bei vollständiger Vertragserfüllung erlischt." } else { "" };
+    format!("Hallo {},\n\ndein Termin ist verbindlich gebucht. Ich freue mich auf dich.\n\nTermin: {} um {} Uhr\nOrt: {}\nDauer: ca. {} Minuten\nGesamtpreis: {}\n{credit}Zahlung: bar oder per Überweisung, keine Vorauszahlung\nBuchungsnummer: {}\n\nDu kannst nicht kommen? Bis {} Stunden vor dem Termin sagst du {channels} ab.\nTelefon: {}\nE-Mail: {}\n\nViele Grüße\nThilo Seifried\n\n\nBUCHUNGSUNTERLAGEN\n\nVerbindliche Buchungsbestätigung für {}\nLeistung: Gantke® Faszienbehandlung, Wellness- und Körperarbeit mit Vorgespräch und Übungen. Keine Erstattung durch Krankenkassen oder Versicherungen.\nAnbieter: Thilo Seifried, {}\nDas gesetzliche Widerrufsrecht bleibt von der Absagefrist unberührt.{early_start}\nBuchungsbedingungen: https://faszienbehandlung.jetzt/buchungsbedingungen (Fassung {})\n\n{}",
+        b.first_name, crate::display::long_date(b.start.date()), b.start.format("%H:%M"), b.location, b.duration_min, crate::display::money(b.total), b.number,
+        b.cancellation_hours, b.phone, b.email, b.name, b.practice_address, super::legal::TERMS_VERSION, b.withdrawal)
+}
+
 /// Validate the same slot grid offered by the public calendar, in Europe/Berlin.
-pub(crate) fn valid_booking_window(date: &str, time: &str, duration: i64, pause: i64) -> bool {
+pub(crate) fn valid_booking_window(date: &str, time: &str, duration: i64, pause: i64, hours: &OpeningHours) -> bool {
     use chrono::{TimeZone, Timelike};
     let (Ok(date), Ok(time)) = (NaiveDate::parse_from_str(date, "%Y-%m-%d"), NaiveTime::parse_from_str(time, "%H:%M")) else { return false; };
     if !(15..=360).contains(&duration) || !(0..=120).contains(&pause) { return false; }
-    let (open, close) = match date.weekday() { Weekday::Sun => return false, Weekday::Sat => (9*60,19*60), _ => (16*60,22*60) };
+    let Some((open, close)) = hours.on(date.weekday()) else { return false; };
     let minute = time.hour() as i64 * 60 + time.minute() as i64;
     if minute < open || minute + duration > close || (minute - open) % (duration + pause) != 0 { return false; }
     let Some(start) = chrono_tz::Europe::Berlin.from_local_datetime(&NaiveDateTime::new(date,time)).single() else { return false; };
@@ -702,17 +731,22 @@ pub(crate) fn valid_booking_window(date: &str, time: &str, duration: i64, pause:
 #[cfg(test)]
 mod booking_window_tests {
     use super::*;
+    use chrono::Weekday;
     #[test]
     fn rejects_off_grid_closed_days_and_invalid_settings() {
         let mut date = chrono::Utc::now().with_timezone(&chrono_tz::Europe::Berlin).date_naive() + Duration::days(7);
         while date.weekday() != Weekday::Mon { date += Duration::days(1); }
         let day = date.format("%Y-%m-%d").to_string();
-        assert!(valid_booking_window(&day,"16:00",90,0));
-        assert!(!valid_booking_window(&day,"16:15",90,0));
-        assert!(!valid_booking_window(&day,"22:00",90,0));
-        assert!(!valid_booking_window(&day,"16:00",0,0));
+        let hours = OpeningHours::load(&crate::db::test_connection());
+        assert!(valid_booking_window(&day,"05:00",90,0,&hours));
+        assert!(valid_booking_window(&day,"21:30",90,0,&hours));
+        assert!(!valid_booking_window(&day,"23:00",90,0,&hours));
+        assert!(valid_booking_window(&day,"17:00",90,0,&hours));
+        assert!(!valid_booking_window(&day,"17:15",90,0,&hours));
+        assert!(!valid_booking_window(&day,"03:30",90,0,&hours));
+        assert!(!valid_booking_window(&day,"17:00",0,0,&hours));
         let sunday = (date + Duration::days(6)).format("%Y-%m-%d").to_string();
-        assert!(!valid_booking_window(&sunday,"16:00",90,0));
+        assert!(!valid_booking_window(&sunday,"17:00",90,0,&hours));
     }
 
     #[actix_web::test]
@@ -734,7 +768,7 @@ mod booking_window_tests {
             .app_data(web::Data::new(EmailService::new(&config)))
             .app_data(web::Data::new(config))
             .route("/api/appointments/{id}/reschedule", web::post().to(api_reschedule))).await;
-        for (date, time) in [((monday + Duration::days(6)).to_string(), "16:00"), (monday.to_string(), "03:00"), (monday.to_string(), "16:15"), ((monday + Duration::days(210)).to_string(), "16:00")] {
+        for (date, time) in [((monday + Duration::days(6)).to_string(), "17:00"), (monday.to_string(), "03:30"), (monday.to_string(), "17:15"), ((monday + Duration::days(210)).to_string(), "17:00")] {
             let req = test::TestRequest::post().uri(&format!("/api/appointments/{id}/reschedule"))
                 .cookie(actix_web::cookie::Cookie::new("auth_token", token.clone()))
                 .set_json(serde_json::json!({"date":date, "time":time})).to_request();
@@ -753,5 +787,42 @@ mod booking_window_tests {
         let query = web::Query::from_query("date=2030-01-07").unwrap();
         let response = api_available_slots(db, query).await;
         assert_eq!(response.status(), actix_web::http::StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[actix_web::test]
+    async fn offered_slots_follow_the_published_opening_hours() {
+        let conn = crate::db::test_connection();
+        let mut date = chrono::Utc::now().with_timezone(&chrono_tz::Europe::Berlin).date_naive() + Duration::days(7);
+        while date.weekday() != Weekday::Sat { date += Duration::days(1); }
+        conn.execute("INSERT INTO customers(id,email,password_hash) VALUES(1,'admin@example.test','x') ON CONFLICT DO NOTHING", []).unwrap();
+        Appointment::create(&conn, 1, &format!("{date} 08:00:00"), &format!("{date} 09:30:00"), "blocked", false, "").unwrap();
+        let db = web::Data::new(Mutex::new(conn));
+        let times = |date: NaiveDate, db: web::Data<Mutex<Connection>>| async move {
+            let query = web::Query::from_query(&format!("date={date}")).unwrap();
+            let body = actix_web::body::to_bytes(api_available_slots(db, query).await.into_body()).await.unwrap();
+            let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            json["slots"].as_array().unwrap().iter().map(|s| s["time"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+        };
+        let saturday = times(date, db.clone()).await;
+        assert_eq!((saturday.first().unwrap().as_str(), saturday.last().unwrap().as_str(), saturday.len()), ("05:00", "21:30", 11));
+        assert!(!saturday.contains(&"08:00".to_owned()));
+        assert!(times(date + Duration::days(1), db.clone()).await.is_empty());
+        SiteSetting::set(&db.lock().unwrap(), "hours_saturday", "Sa 10:00–13:00 Uhr").unwrap();
+        assert_eq!(times(date, db.clone()).await, ["10:00", "11:30"]);
+        SiteSetting::set(&db.lock().unwrap(), "hours_saturday", "Sa geschlossen").unwrap();
+        assert!(times(date, db).await.is_empty());
+    }
+
+    #[test]
+    fn the_confirmation_mail_is_readable_and_fits_the_kind_of_booking() {
+        let start = NaiveDateTime::parse_from_str("2027-01-04 17:00", "%Y-%m-%d %H:%M").unwrap();
+        let mut b = BookingReceipt { first_name:"Lena",name:"Lena Muster",number:7,start,location:"Praxis, Weg 1, 78628 Rottweil",duration_min:90,total:210.0,with_credit:false,has_portal:false,early_start:false,cancellation_hours:"24",practice_address:"Weg 1, 78628 Rottweil",phone:"0123",email:"a@example.test",withdrawal:"Widerrufsbelehrung" };
+        let guest = booking_receipt(&b);
+        assert!(guest.starts_with("Hallo Lena,"));
+        for part in ["Montag, 4. Januar 2027 um 17:00 Uhr", "210,00\u{a0}€", "Buchungsnummer: 7", "Verbindliche Buchungsbestätigung für Lena Muster", "Anbieter: Thilo Seifried, Weg 1", super::super::legal::TERMS_VERSION, "Widerrufsbelehrung"] { assert!(guest.contains(part), "{part}"); }
+        for part in ["portal", "false", "EUR", "Vorzeitiger", "Paketguthaben"] { assert!(!guest.contains(part), "{part}"); }
+        b.has_portal = true; b.early_start = true; b.with_credit = true;
+        let member = booking_receipt(&b);
+        assert!(member.contains("im Kundenportal") && member.contains("Vorzeitiger Leistungsbeginn") && member.contains("Paketguthaben"));
     }
 }

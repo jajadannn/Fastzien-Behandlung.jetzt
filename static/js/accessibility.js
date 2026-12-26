@@ -21,7 +21,7 @@
       if (message.offsetParent && message.textContent.trim()) message.focus({preventScroll:false});
     }).observe(message,{attributes:true,attributeFilter:['style'],childList:true});
   });
-  document.querySelectorAll('#reschedule-overlay,.admin-modal-overlay').forEach(overlay => {
+  document.querySelectorAll('.admin-modal-overlay').forEach(overlay => {
     const dialog = overlay.firstElementChild;
     if (!dialog) return;
     const heading = dialog.querySelector('h2,h3');
@@ -29,8 +29,8 @@
     if (heading) { heading.id=heading.id || overlay.id+'-title'; dialog.setAttribute('aria-labelledby',heading.id); }
     let open = false, returnTo;
     overlay.setAttribute('aria-hidden','true');
-    const isOpen = () => overlay.matches('.admin-modal-overlay') ? overlay.classList.contains('active') : getComputedStyle(overlay).display !== 'none';
-    const close = () => { overlay.classList.remove('active'); if(overlay.id==='reschedule-overlay') overlay.style.display='none'; };
+    const isOpen = () => overlay.classList.contains('active');
+    const close = () => overlay.classList.remove('active');
     new MutationObserver(() => {
       const visible = isOpen();
       if (visible && !open) {
@@ -52,4 +52,19 @@
       }
     });
   });
+  // Tables that scroll sideways must be reachable and scrollable by keyboard.
+  const wraps = Array.from(document.querySelectorAll('.table-wrap'));
+  const headings = Array.from(document.querySelectorAll('h1,h2,h3'));
+  const updateWraps = () => wraps.forEach(wrap => {
+    if (wrap.scrollWidth <= wrap.clientWidth + 1) {
+      ['tabindex','role','aria-label'].forEach(name => wrap.removeAttribute(name));
+      return;
+    }
+    const caption = wrap.querySelector('caption');
+    const title = caption || headings.filter(h => h.compareDocumentPosition(wrap) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role','region');
+    wrap.setAttribute('aria-label',(title ? title.textContent.trim() + ', ' : '') + 'Tabelle seitlich scrollbar');
+  });
+  if (wraps.length) { updateWraps(); window.addEventListener('resize', updateWraps); window.addEventListener('load', updateWraps); }
 })();

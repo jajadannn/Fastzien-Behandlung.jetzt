@@ -369,7 +369,7 @@
   opacity: 1; pointer-events: auto;
 }
 .admin-modal {
-  background: var(--bg);
+  background: var(--white);
   border-radius: 16px;
   width: 90%; max-width: 480px;
   box-shadow: var(--shadow-heavy);
@@ -402,3 +402,25 @@
 .admin-logo span{color:var(--sky-light)}
 
 @media(prefers-reduced-motion:reduce){.admin-modal-overlay,.admin-modal{transition:none}.admin-modal{transform:none}}
+
+/* UX review (December 2026). */
+.admin-nav :focus-visible{outline-color:var(--white)}
+.admin-nav-links a{color:rgba(255,255,255,.85)}
+.status-badge{text-transform:none}
+.table-wrap{position:relative;overflow-x:auto;max-width:100%}
+.admin-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:12px;align-items:end}
+.stats-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:24px;margin-bottom:32px}
+.stats-columns>*{min-width:0}
+.auth-error{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:12px 16px;border-radius:12px;margin-bottom:18px;line-height:1.6}
+.admin-alert{border:2px solid #991b1b}
+.auth-error a{color:inherit;font-weight:600}
+.btn-small{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn-delete{background:#991b1b;border-color:#991b1b;color:var(--white)}
+.btn-delete:hover{background:#7f1d1d;color:var(--white)}
+.btn-connect{background:var(--sky-dark);border-color:var(--sky-dark);color:var(--white);text-decoration:none}
+.btn-connect:hover{background:#244f67;color:var(--white)}
+.suggest-slot-row{flex-wrap:wrap}
+.suggest-input{min-width:min(100%,12rem)}
+@media(max-width:480px){.modal-actions>*{flex:1 1 10rem}.modal-actions{flex-wrap:wrap}.admin-modal{padding:22px 18px}}
+.admin-stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+.stat-card>*{min-width:0}

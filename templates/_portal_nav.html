@@ -1,0 +1,18 @@
+  <nav class="portal-nav" aria-label="Kundenportal">
+    <a href="/" class="portal-logo">
+      <picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img src="/static/images/logo-240.png" alt="Faszienbehandlung" height="32"></picture>
+      <span>Kundenportal</span>
+    </a>
+    <div class="portal-nav-links">
+      <a href="/portal"{% if page == "dashboard" %} class="active" aria-current="page"{% endif %}>Übersicht</a>
+      {% if page != "unverified" %}
+      <a href="/portal/book"{% if page == "book" %} class="active" aria-current="page"{% endif %}>Termin buchen</a>
+      <a href="/portal/appointments"{% if page == "appointments" %} class="active" aria-current="page"{% endif %}>Termine</a>
+      <a href="/portal/waitlist"{% if page == "waitlist" %} class="active" aria-current="page"{% endif %}>Warteliste</a>
+      <a href="/portal/credits"{% if page == "credits" %} class="active" aria-current="page"{% endif %}>Guthaben</a>
+      <a href="/portal/profile"{% if page == "profile" %} class="active" aria-current="page"{% endif %}>Profil</a>
+      {% endif %}
+      {% if is_admin %}<a href="/admin" class="nav-admin"><svg class="icon"><use href="#icon-settings" xlink:href="#icon-settings"/></svg> Admin</a>{% endif %}
+      <a href="/logout" class="nav-logout">Abmelden</a>
+    </div>
+  </nav>

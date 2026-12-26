@@ -685,20 +685,16 @@ html{scroll-padding-top:96px}
 .cta-section>.cta-inner>p,.cta-section>.cta-inner>p.cta-micro{color:var(--text-mid)}
 /* Step numerals readable on the sky ground (large text, 3:1). */
 .steps-quad .step-num{color:var(--plum-dark)}
-/* One section per screen (best practice from the design review): the hero fills exactly the
-   screen under the bar; every other section is at least one screen, its content centred. */
+/* The hero fills the screen under the bar and grows with its text (large fonts, landscape). */
 :root{--nav-h:69px}
 @media (max-width:768px){:root{--nav-h:59px}}
-.hero{height:calc(100svh - var(--nav-h));min-height:calc(100svh - var(--nav-h));padding:clamp(24px,4vh,56px) 24px clamp(20px,3vh,40px);align-items:center}
+.hero{min-height:calc(100svh - var(--nav-h));padding:clamp(24px,4vh,56px) 24px clamp(20px,3vh,40px);align-items:center}
 .hero h1{font-size:clamp(2.4rem,min(7vw,8vh),5.2rem);margin-bottom:clamp(10px,1.6vh,20px)}
 .hero-tagline{font-size:clamp(1.6rem,min(5.2vw,5.4vh),3.6rem);margin-bottom:clamp(6px,1vh,14px)}
 .hero-sub{margin-bottom:clamp(16px,3vh,36px)}
 .hero-price{margin-top:clamp(10px,1.6vh,18px)}
 .hero-person{margin-top:clamp(12px,2vh,26px)}
 .hero-note{margin-top:clamp(10px,1.6vh,22px)}
-main>section:not(.hero){min-height:calc(100svh - var(--nav-h));display:flex;flex-direction:column;justify-content:center}
-main>section:not(.hero)>.container{width:100%}
-@media (max-width:768px){.hero{height:auto;min-height:calc(100svh - var(--nav-h));align-items:center}}
 /* Text left, picture right on the about split; on phones the text comes first. */
 .about-split{grid-template-columns:minmax(0,1fr) 280px}
 .about-split .about-text{order:1}
@@ -717,8 +713,6 @@ html.m-enter .hero[data-enter] .hero-inner>*:nth-child(3){animation-delay:.16s}
 html.m-enter .hero[data-enter] .hero-inner>*:nth-child(4){animation-delay:.24s}
 html.m-enter .hero[data-enter] .hero-inner>*:nth-child(n+5){animation-delay:.32s}
 @media (prefers-reduced-motion:reduce){html.m-enter .hero[data-enter] .hero-inner>*{animation:none}}
-/* Sections are a full screen tall (the bar floats over their top padding). */
-main>section:not(.hero){min-height:100svh}
 /* About split on the page's 12-column lines: text 7, photo 5. */
 .about-split{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
 .about-split .about-photo{width:100%;max-width:340px}
@@ -756,3 +750,53 @@ main>section:not(.hero){min-height:100svh}
 .consent-actions{display:flex;gap:12px;margin-top:14px}
 .consent-actions button{flex:1;min-height:48px;border-radius:50px;border:1.5px solid var(--plum);background:var(--white);color:var(--plum-dark);font:inherit;font-weight:600;cursor:pointer}
 .consent-actions button:hover{background:rgba(150,66,121,0.08)}
+
+/* UX review (December 2026). */
+/* Sections are as tall as their content. */
+main>section:not(.hero){padding-block:clamp(56px,8vw,112px)}
+a{color:var(--plum-dark)}
+a[href^="tel:"]{white-space:nowrap}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Header: brand, menu and booking button stay on one line down to 320px. */
+.topbar-links a[aria-current]{background:rgba(255,255,255,.32);font-weight:500}
+@media (max-width:768px){
+  .topbar{flex-wrap:nowrap}
+  .topbar-right{margin-left:auto}
+  .topbar-links{width:auto}
+  .btn-book{padding:9px 16px!important;white-space:nowrap}
+}
+/* Long German words and large fonts reflow instead of being cut off. */
+h1,h2,h3{overflow-wrap:break-word}
+@media (max-width:480px){h1,h2,h3{hyphens:auto}}
+.price-grid-row,.anfahrt-cards,.steps-row.steps-quad,.about-split{min-width:0}
+.price-grid-row>*,.anfahrt-cards>*,.steps-quad>*,.about-split>*,.faq-list>*,.topic-list>*,.footer-grid>*{min-width:0}
+@media (min-width:861px){.price-grid-row{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}.anfahrt-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}}
+.price-grid-row .price-action a{white-space:normal}
+.btn-primary,.btn-secondary,.btn-cta-large{max-width:100%}
+.price-card .price-action .btn-primary{padding-inline:20px}
+/* Facts line: a divider at the start of a wrapped line falls outside the clipped box. */
+.intro-facts{display:block;overflow:hidden}
+.intro-facts-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 0;margin-left:-19px}
+.intro-facts-row span,.intro-facts-row span:first-child{padding:0 18px;border-left:1px solid rgba(26,42,51,0.18)}
+.topic-list a{align-content:start}
+/* Contrast of small graphics. */
+summary::after{color:var(--plum)}
+.stars-row{color:#a86b00}
+/* Prices as a list of name and amount. */
+.price-list{margin:0 0 18px;border-top:1px solid rgba(26,42,51,.18)}
+.price-list>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;padding:12px 0;border-bottom:1px solid rgba(26,42,51,.18)}
+.price-list dd{font-weight:600}
+.price-list dd span{font-weight:400;color:var(--text-mid)}
+.topic-related a{min-height:44px;display:inline-flex;align-items:center}
+.footer-bottom span a{display:inline-flex;align-items:center;min-height:32px}
+.legal-action{margin-top:32px}
+.legal-content h3{font-family:'Cormorant Garamond',serif;font-size:1.35rem;line-height:1.3;margin:28px 0 10px}
+/* Consent banner: small enough to leave the page readable. */
+.consent-banner{padding:16px 18px;font-size:.95rem;line-height:1.5}
+.consent-actions{margin-top:12px}
+.consent-actions button{min-height:44px}
+@media (max-width:480px){.consent-banner{left:8px;right:8px;bottom:8px;padding:14px;font-size:.9rem}}
+.footer-col address a{display:inline-flex;align-items:center;min-height:28px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.footer-col address a[href^="tel:"]{white-space:nowrap}
+.cta-contact a[href^="mailto:"]{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.hero h1{hyphens:manual}

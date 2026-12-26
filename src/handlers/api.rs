@@ -95,8 +95,8 @@ fn render_llms_txt(settings: &std::collections::HashMap<String, String>, faqs: &
         small = get("price_pack_small", "185"), small_count = get("price_pack_small_count", "3"),
         pack_total = total(&get("price_pack", "169"), &get("price_pack_count", "10")),
         small_total = total(&get("price_pack_small", "185"), &get("price_pack_small_count", "3")),
-        surcharge = get("home_visit_surcharge", "15"), weekday = get("hours_weekday", "Mo–Fr 16:00–22:00 Uhr"),
-        saturday = get("hours_saturday", "Sa 9:00–19:00 Uhr"), cancel = get("cancellation_hours", "24"),
+        surcharge = get("home_visit_surcharge", "15"), weekday = get("hours_weekday", crate::hours::WEEKDAY),
+        saturday = get("hours_saturday", crate::hours::SATURDAY), cancel = get("cancellation_hours", "24"),
         phone = get("phone", "+49 152 34 00 72 25"), email = get("email_contact", "termin@faszienbehandlung.jetzt"),
     );
     for (path, title, description, _) in crate::marketing::TOPICS {

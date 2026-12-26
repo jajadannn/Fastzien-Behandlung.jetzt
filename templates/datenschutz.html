@@ -13,7 +13,7 @@
 
   <link rel="preload" href="/fonts/cormorant-garamond-normal-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/dm-sans-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/main.css?v=33">
+  <link rel="stylesheet" href="/static/css/main.css?v=34">
 
   <style>
     .back-link{display:inline-flex;align-items:center;gap:8px;color:rgba(255,255,255,0.85);text-decoration:none;font-size:.86rem;padding:5px 14px;border-radius:50px;transition:all .2s;border:1px solid rgba(255,255,255,0.3)}
@@ -59,17 +59,7 @@
   <nav class="skip-navigation" aria-label="Seiteneinstieg"><a class="skip-link" href="#main-content">Zum Inhalt</a></nav>
 
 
-  <nav class="topbar" aria-label="Hauptnavigation">
-    <a class="topbar-logo" href="/">
-      <picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img
-        src="/static/images/logo-240.png"
-        alt="Faszienbehandlung Thilo Seifried"
-        width="92"
-        height="38"></picture>
-      <span class="topbar-brand">Thilo Seifried &middot; Gantke&reg; Methode</span>
-    </a>
-    <a class="back-link" href="/">&#8592; Zur&uuml;ck zur Startseite</a>
-  </nav>
+  {% set page = "legal" %}{% include "_topbar.html" %}
 
   <main tabindex="-1" id="main-content">
     <div class="page-hero">
@@ -90,7 +80,7 @@
       </section>
       <section class="dp-section" id="dp-2"><h2>2. Bereitstellung und Schutz der Website</h2>
         <p>Die Website wird von Thilo Seifried betrieben und gehostet. Für die Auslieferung verarbeitet der Server Verbindungsdaten einschließlich der IP-Adresse. Die Anwendung protokolliert das aufgerufene Routenmuster, Status, Antwortgröße und Laufzeit; konkrete Token-Adressen, URL-Abfragen und Referrer werden nicht in den Anwendungs-Zugriffslog übernommen. IP-Adressen werden zur Missbrauchsbegrenzung vorübergehend im Arbeitsspeicher verarbeitet. Die Einträge verfallen nach einer Minute und werden bei der nächsten Prüfung entfernt.</p>
-        <p>Zweck ist die sichere und zuverlässige Bereitstellung; Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Infrastruktur- und Proxyprotokolle können zusätzliche Verbindungsdaten enthalten. Deren Konfiguration und Aufbewahrungsfristen werden getrennt im Betrieb festgelegt; sie sind nicht Gegenstand der Löschfunktion im Portal.</p>
+        <p>Zweck ist die sichere und zuverlässige Bereitstellung; Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Infrastruktur- und Proxyprotokolle können zusätzliche Verbindungsdaten enthalten. Die Löschfunktion im Portal erfasst sie nicht.</p>
         <p>Bilder und Schriften werden vom eigenen Webserver geladen. Es gibt keine eingebetteten Karten oder externen Captchas. Die eigene Reichweitenmessung ohne Cookies ist unter Punkt 3 beschrieben. Google Ads wird nur nach deiner Einwilligung geladen (Punkt 4). Auch der FAQ-Editor lädt keinen externen Dienst.</p>
       </section>
       <section class="dp-section" id="dp-3"><h2>3. Reichweitenmessung ohne Cookies</h2>
@@ -118,8 +108,8 @@
       </section>
       <section class="dp-section" id="dp-7"><h2>7. E-Mail und Kalender</h2>
         <p>Für Bestätigungen, Kontoverifikation, Passwortzurücksetzung und Terminmitteilungen nutzen wir den E-Mail-Dienstleister {{ settings.smtp_provider | default(value="mail.de GmbH") }}. Übermittelt werden die zur jeweiligen Nachricht erforderlichen Kontaktdaten und Inhalte. Bestätigungen von Buchung und Widerruf werden vor dem Versand gespeichert; bei Fehlern wird der Versand erneut versucht. Nach erfolgreicher Übermittlung werden Empfänger und Inhalt aus der Versandwarteschlange entfernt. SMTP-Annahme bedeutet nicht automatisch Zustellung im Posteingang.</p>
-        <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei gesetzlich erforderlichen Bestätigungen ergänzend Art. 6 Abs. 1 lit. c DSGVO. Die tatsächliche Dienstleisterrolle, Vertragsgrundlage, Speicherorte und Unterauftragnehmer sind im Diensteregister zu prüfen; aus dem Namen des Dienstes wird kein Vertragsabschluss abgeleitet.</p>
-        <p>Falls die Praxis Nextcloud-Synchronisierung aktiviert, werden Terminzeit, Name, Kontaktdaten, Hausbesuchsadresse und organisatorische Hinweise an die konfigurierte Installation übertragen. Betreiber dieser Installation: {{ settings.calendar_operator | default(value="Thilo Seifried") }}. Die Verarbeitung dient der Terminorganisation (Art. 6 Abs. 1 lit. b DSGVO). Eine andere Installation erfordert vor Aktivierung die entsprechende Empfänger- und Vertragsprüfung.</p>
+        <p>Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei gesetzlich erforderlichen Bestätigungen ergänzend Art. 6 Abs. 1 lit. c DSGVO.</p>
+        <p>Falls die Praxis Nextcloud-Synchronisierung aktiviert, werden Terminzeit, Name, Kontaktdaten, Hausbesuchsadresse und organisatorische Hinweise an die konfigurierte Installation übertragen. Betreiber dieser Installation: {{ settings.calendar_operator | default(value="Thilo Seifried") }}. Die Verarbeitung dient der Terminorganisation (Art. 6 Abs. 1 lit. b DSGVO).</p>
         <p>Ein persönliches Kalenderabonnement wird nur auf deinen Wunsch verwendet. Seine geheime URL ermöglicht Kalender-Apps den Zugriff auf deine Termine. Wenn du die URL mit einem externen Kalenderdienst teilst, erhält dieser die Kalenderdaten. Behandle die URL wie einen Zugangsschlüssel. Bei Verlust kontaktiere uns, damit der Zugang zurückgesetzt werden kann.</p>
       </section>
       <section class="dp-section" id="dp-8"><h2>8. Notwendige Cookies</h2>
@@ -132,8 +122,8 @@
       <section class="dp-section" id="dp-10"><h2>10. Widerruf und Aufbewahrung</h2>
         <p>Bei einem Online-Widerruf speichern wir Name, E-Mail, die von dir bezeichnete Vertragszuordnung, deine Erklärung sowie Eingangszeitpunkt und Referenz. Die Verarbeitung dient der Erfüllung gesetzlicher Pflichten und der Vertragsabwicklung (Art. 6 Abs. 1 lit. c und b DSGVO); erforderliche Nachweise für die Abwehr oder Geltendmachung von Ansprüchen können auf Art. 6 Abs. 1 lit. f DSGVO beruhen. Die Zuordnung wird durch die Praxis geprüft; eine fremde Buchung wird durch eine unbestätigte Eingabe nicht automatisch verändert.</p>
         <p>Kontodaten bleiben während der Nutzung bestehen. Bei einer Kontolöschung werden nicht mehr erforderliche Konto-, Termin- und Wartelistendaten entfernt. Bestehen noch zukünftige Termine, müssen diese zuerst abgesagt oder mit der Praxis geklärt werden. Gesetzliche Löschansprüche können unabhängig davon über den Kontakt geltend gemacht werden.</p>
-        <p>Buchungsbelege werden getrennt vom Portal aufbewahrt. Nach § 147 Abs. 3 AO gilt für Buchungsbelege grundsätzlich eine Frist von acht Jahren, beginnend mit dem Schluss des Entstehungsjahres; Verlängerungsgründe sind gesondert zu prüfen. Im getrennten Archiv verbleiben nur erforderliche Empfänger-, Leistungs-, Zahlungs- und Anbieterangaben, keine Passwörter oder Gesundheitsnotizen. Andere Datenarten und Ansprüche können andere Fristen haben.</p>
-        <p>Die Löschung in der Anwendung löscht weder bereits zugestellte E-Mails noch externe Kalenderkopien oder Sicherungen. Diese müssen in den betrieblichen Löschprozess mit begrenzter Vorhaltezeit einbezogen werden.</p>
+        <p>Buchungsbelege werden getrennt vom Portal aufbewahrt. Nach § 147 Abs. 3 AO gilt für Buchungsbelege grundsätzlich eine Frist von acht Jahren, beginnend mit dem Schluss des Entstehungsjahres. Im getrennten Archiv verbleiben nur erforderliche Empfänger-, Leistungs-, Zahlungs- und Anbieterangaben, keine Passwörter oder Gesundheitsnotizen. Andere Datenarten und Ansprüche können andere Fristen haben.</p>
+        <p>Die Löschung in der Anwendung löscht weder bereits zugestellte E-Mails noch externe Kalenderkopien oder Sicherungen.</p>
       </section>
       <section class="dp-section" id="dp-11"><h2>11. Deine Rechte</h2>
         <p>Unter den gesetzlichen Voraussetzungen hast du Rechte auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21). Einwilligungen kannst du jederzeit mit Wirkung für die Zukunft widerrufen (Art. 7 Abs. 3); die bisherige rechtmäßige Verarbeitung bleibt davon unberührt.</p>
@@ -141,7 +131,7 @@
         <p>Du kannst dich bei einer Datenschutzaufsichtsbehörde beschweren (Art. 77 DSGVO), insbesondere am Wohn- oder Arbeitsort. Für Baden-Württemberg ist der <a href="https://www.baden-wuerttemberg.datenschutz.de/" target="_blank" rel="noopener noreferrer">Landesbeauftragte für den Datenschutz und die Informationsfreiheit (neues Fenster)</a> erreichbar.</p>
       </section>
       <section class="dp-section" id="dp-12"><h2>12. Weitere Hinweise</h2>
-        <p>Die Website trifft keine automatisierten Entscheidungen mit rechtlicher oder vergleichbar erheblicher Wirkung und verwendet kein Profiling für Werbung. Dienstleisterinformationen und diese Hinweise werden bei Änderungen der Verarbeitung aktualisiert. Die Prüfung von Auftragsverarbeitung, Drittlandbezug und Aufbewahrung außerhalb der Anwendung gehört zum betrieblichen Datenschutz.</p>
+        <p>Die Website trifft keine automatisierten Entscheidungen mit rechtlicher oder vergleichbar erheblicher Wirkung und verwendet kein Profiling für Werbung. Dienstleisterinformationen und diese Hinweise werden bei Änderungen der Verarbeitung aktualisiert.</p>
       </section>
       </div>
     </div>
@@ -154,7 +144,7 @@
     </div>
   </footer>
 
-  <script src="/static/js/accessibility.js" defer></script>
+  <script src="/static/js/accessibility.js?v=2" defer></script>
   <script src="/static/js/main.js?v=4" defer></script>
 </body>
 </html>

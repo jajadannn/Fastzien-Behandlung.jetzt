@@ -1,0 +1,14 @@
+  <nav class="admin-nav" aria-label="Verwaltung">
+    <a href="/" class="admin-logo"><picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img src="/static/images/logo-240.png" alt="Zur Website" height="30"></picture><span>Admin</span></a>
+    <div class="admin-nav-links">
+      <a href="/admin"{% if page == "dashboard" %} class="active" aria-current="page"{% endif %}>Übersicht</a>
+      <a href="/admin/customers"{% if page == "customers" %} class="active" aria-current="page"{% endif %}>Kunden</a>
+      <a href="/admin/appointments"{% if page == "appointments" %} class="active" aria-current="page"{% endif %}>Termine</a>
+      <a href="/admin/payments"{% if page == "payments" %} class="active" aria-current="page"{% endif %}>Zahlungen</a>
+      <a href="/admin/stats"{% if page == "stats" %} class="active" aria-current="page"{% endif %}>Statistiken</a>
+      <a href="/admin/faq"{% if page == "faq" %} class="active" aria-current="page"{% endif %}>FAQ</a>
+      <a href="/admin/reviews"{% if page == "reviews" %} class="active" aria-current="page"{% endif %}>Bewertungen</a>
+      <a href="/admin/settings"{% if page == "settings" %} class="active" aria-current="page"{% endif %}>Einstellungen</a>
+      <a href="/logout" class="nav-logout">Abmelden</a>
+    </div>
+  </nav>

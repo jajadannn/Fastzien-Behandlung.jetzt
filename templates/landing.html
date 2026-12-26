@@ -12,7 +12,7 @@
   {%- set full_address = street ~ ", " ~ zip ~ " " ~ city %}
 
   <title>Gantke® Faszienbehandlung in {{ city }} | Thilo Seifried</title>
-  <meta name="description" content="Gantke® Faszienbehandlung bei Thilo Seifried in {{ city }}: 90 Minuten persönliche Körperarbeit mit Gespräch, abends, samstags und als Hausbesuch. 195 € je Termin.">
+  <meta name="description" content="Gantke® Faszienbehandlung bei Thilo Seifried in {{ city }}: 90 Minuten persönliche Körperarbeit mit Gespräch, abends, samstags und als Hausbesuch. {{ settings.price_single | default(value="195") }} € je Termin.">
   <meta name="author" content="Thilo Seifried">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <link rel="canonical" href="https://faszienbehandlung.jetzt/">
@@ -47,54 +47,20 @@
   <link rel="preload" href="/fonts/dm-sans-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
   <script>document.documentElement.classList.add('m-enter');setTimeout(function(){document.documentElement.classList.add('m-enter-done')},900);document.documentElement.classList.add('mo-js');setTimeout(function(){document.documentElement.classList.add('mo-safe')},2500)</script>
   <link rel="modulepreload" href="/static/moments/moments.js"><link rel="modulepreload" href="/static/moments/lib.js"><link rel="modulepreload" href="/static/moments/word-highlight/moment.js">
-  <link rel="stylesheet" href="/static/css/main.css?v=33">
+  <link rel="stylesheet" href="/static/css/main.css?v=34">
 
   <script type="application/ld+json">{{ business_schema | safe }}</script>
   {% if faq_schema %}<script type="application/ld+json">{{ faq_schema | safe }}</script>{% endif %}
 </head>
 <body>
   <nav class="skip-navigation" aria-label="Seiteneinstieg"><a class="skip-link" href="#main-content">Zum Inhalt</a></nav>
-<noscript><style>.topbar-links{display:block!important}.nav-toggle{display:none!important}</style></noscript>
 
   {% include "_icon_sprite.html" %}
 
   {%- set dur = settings.appointment_duration_min | default(value="90") %}
   {%- set single = settings.price_single | default(value="195") %}
   {%- set book = "/buchen" %}{% if is_logged_in %}{% set book = "/portal/book" %}{% endif %}
-  <nav class="topbar" aria-label="Hauptnavigation">
-    <a class="topbar-logo" href="#home">
-      <picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img
-        src="/static/images/logo-240.png"
-        alt="Faszienbehandlung Thilo Seifried"
-        width="92"
-        height="38"></picture>
-      <span class="topbar-brand">Thilo Seifried · Gantke® Methode</span>
-    </a>
-    <div class="topbar-right">
-      <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="topbar-menu" aria-label="Menü öffnen">
-        <svg class="icon icon-menu-open"><use href="#icon-menu" xlink:href="#icon-menu"/></svg>
-        <svg class="icon icon-menu-close"><use href="#icon-close" xlink:href="#icon-close"/></svg>
-      </button>
-      <div class="topbar-links" id="topbar-menu">
-      <div class="topbar-links-inner">
-      <a href="/ueber-mich">Über mich</a>
-      <a href="#ablauf">Ablauf</a>
-      <a href="#preise">Preise</a>
-      <a href="/unternehmen">Unternehmen</a>
-      <a href="#faq">FAQ</a>
-        </div>
-      </div>
-      {% if is_logged_in %}
-        {% if is_admin %}
-        <a href="/admin" class="btn-book"><svg class="icon"><use href="#icon-settings" xlink:href="#icon-settings"/></svg> Admin</a>
-        {% else %}
-        <a href="/portal" class="btn-book"><svg class="icon"><use href="#icon-user" xlink:href="#icon-user"/></svg> Mein Konto</a>
-        {% endif %}
-      {% else %}
-      <a href="/buchen" class="btn-book">Termin vereinbaren</a>
-      {% endif %}
-    </div>
-  </nav>
+  {% set page = "home" %}{% include "_topbar.html" %}
 
 
   <main tabindex="-1" id="main-content">
@@ -123,16 +89,16 @@
       <h1>Schön, dich<br><em>wiederzusehen</em>.</h1>
       <p class="hero-sub">Bereit für deinen nächsten Termin? Buche direkt oder verwalte deine Termine im Kundenportal.</p>
       <div class="hero-cta-group">
-        <a class="btn-primary" href="/portal/book">Termin vereinbaren</a>
+        <a class="btn-primary" href="/portal/book">Termin buchen</a>
         <a class="btn-secondary" href="/portal">Zum Kundenportal →</a>
       </div>
         {% endif %}
       {% else %}
       <p class="hero-tagline">Körper. Bewusstsein. Entwicklung.</p>
-      <h1>Gantke® Faszienbehandlung<br>bei <em>Thilo Seifried</em></h1>
+      <h1>Gantke® Faszien&shy;behandlung<br>bei <em>Thilo Seifried</em></h1>
       <p class="hero-sub">{{ dur }} Minuten Zeit für deinen Körper. Wir besprechen, was dir im Alltag oder beim Sport auffällt, und stimmen die Behandlung darauf ab.</p>
       <div class="hero-cta-group">
-        <a class="btn-primary" href="/buchen">Termin vereinbaren</a>
+        <a class="btn-primary" href="/buchen">Termin buchen</a>
         <a class="btn-secondary" href="tel:{{ settings.phone_raw | default(value='+4915234007225') }}">Persönlich anrufen</a>
       </div>
       <p class="hero-price">{{ dur }} Minuten · {{ single }} €</p>
@@ -145,7 +111,7 @@
   <section class="section-white" id="fuer-wen">
     <div class="container">
       <h2 class="section-title">Für Menschen mit<br><em>vollen Tagen</em></h2>
-      <div class="intro-facts"><span>Gantke® Faszienbehandlung</span><span>ca. {{ dur }} Minuten</span><span>{{ single }} €</span><span>Praxis in {{ short }} oder Hausbesuch</span></div>
+      <div class="intro-facts"><div class="intro-facts-row"><span>Gantke® Faszienbehandlung</span><span>ca. {{ dur }} Minuten</span><span>{{ single }} €</span><span>Praxis in {{ short }} oder Hausbesuch</span></div></div>
       <p class="section-lead">Manche möchten nach langen Tagen am Schreibtisch ihrem Körper wieder mehr Aufmerksamkeit geben. Andere treiben viel Sport und möchten genauer wahrnehmen, wie sie sich bewegen. Beides hat hier Platz.</p>
       <div class="benefit-list situation-list">
         <div class="benefit-item"><div class="benefit-dot"></div><div><h3>Zwischen zwei Besprechungen</h3><p>Du sitzt viel, entscheidest viel und kommst selten dazu, auf dich selbst zu achten. Hier hast du {{ dur }} Minuten, in denen niemand etwas von dir will.</p></div></div>
@@ -179,7 +145,7 @@
           <p>Deshalb höre ich zu, frage nach und lade dich ein, eigene Beobachtungen zu machen. Welche Anregung zu dir passt, entscheidest du.</p>
           <p>Meine Ausbildung habe ich an der Gantke Akademie für ganzheitliche Körperarbeit gemacht: fünf Module mit insgesamt 144 Stunden. Mein Zertifikat als Faszien-Behandler trägt das Datum 17. Juli 2024.</p>
           <p>Davor war ich acht Jahre Einsatzleiter der kommunalen Disposition für den Landkreis Rottweil und habe 60 Mitarbeitende und 25 Fahrzeuge koordiniert. Ich kenne Tage, an denen man vor lauter Verantwortung den eigenen Körper vergisst.</p>
-          <p class="about-actions"><a class="btn-primary" href="{{ book }}">Termin vereinbaren</a> <a class="text-link" href="/ueber-mich">Mehr über mich</a></p>
+          <p class="about-actions"><a class="btn-primary" href="{{ book }}">Termin buchen</a> <a class="text-link" href="/ueber-mich">Mehr über mich</a></p>
         </div>
       </div>
     </div>
@@ -197,7 +163,7 @@
         <div class="benefit-item"><div class="benefit-dot"></div><div><h3>Der ganze Körper im Blick</h3><p>Ich beziehe verschiedene Körperbereiche und deine Bewegungsgewohnheiten ein, nicht nur die Stelle, die dir gerade auffällt.</p></div></div>
         <div class="benefit-item"><div class="benefit-dot"></div><div><h3>Körperarbeit, keine Heilkunde</h3><p>Die Behandlung ist eine Wellness- und Körperarbeitsleistung. Sie stellt keine Diagnose und verspricht kein bestimmtes Ergebnis.</p></div></div>
       </div>
-      <div class="contra-note"><strong>Kontraindikationen</strong><p>Die Behandlung ist nicht geeignet bei akuten Entzündungen, Fieber, Metastasen, frischen Operationswunden oder Thrombosen. Bei Beschwerden mit Krankheitswert bitte vorher ärztlich abklären. Die Sitzung ersetzt keine medizinische Diagnose oder Behandlung.</p></div>
+      <div class="contra-note"><strong>Wann die Behandlung nicht geeignet ist</strong><p>Bitte buche keinen Termin bei akuten Entzündungen, Fieber, Metastasen, frischen Operationswunden oder Thrombosen. Bei Beschwerden mit Krankheitswert bitte vorher ärztlich abklären. Die Sitzung ersetzt keine medizinische Diagnose oder Behandlung.</p></div>
     </div>
   </section>
 
@@ -218,7 +184,7 @@
         <div class="step"><div class="step-num">4</div><div><h3>Abschluss</h3><p>Zum Schluss schauen wir gemeinsam auf deine Körperstruktur und Körperausrichtung: Wie stehst du jetzt, was nimmst du wahr? Dazu bekommst du Übungen, die du leicht in deinen Alltag einbauen kannst.</p></div></div>
       </div>
       <div class="ablauf-footer">
-        <a class="btn-cta-large" href="{{ book }}">Termin vereinbaren</a>
+        <a class="btn-cta-large" href="{{ book }}">Termin buchen</a>
       </div>
     </div>
   </section>
@@ -230,7 +196,7 @@
       <div class="testi-grid">
         {% for review in reviews %}
         <div class="testi-card">
-          <div class="stars-row">{% for i in range(end=review.stars) %}★{% endfor %}</div>
+          <div class="stars-row" role="img" aria-label="{{ review.stars }} von 5 Sternen">{% for i in range(end=review.stars) %}★{% endfor %}</div>
           <p>{{ review.content }}</p>
           <div class="testi-author">– {{ review.author_name }}{% if review.author_location %}, {{ review.author_location }}{% endif %}</div>
         </div>
@@ -249,21 +215,21 @@
           <div class="price-amount">{{ single }} €</div>
           <div class="price-duration">ca. {{ dur }} Minuten</div>
           <p class="price-hint">Gespräch, Gantke® Faszienbehandlung und Abschluss mit Anregung für den Alltag.</p>
-          <div class="price-action"><a class="btn-primary" href="{{ book }}">Termin vereinbaren</a></div>
+          <div class="price-action"><a class="btn-primary" href="{{ book }}">Termin buchen</a></div>
         </div>
         <div class="price-card">
           <div class="price-label">{{ settings.price_pack_small_count | default(value="3") }} Termine</div>
           <div class="price-amount">{{ pack_small_total }} €</div>
           <div class="price-duration">{{ settings.price_pack_small | default(value="185") }} € je Termin</div>
           <p class="price-hint">Mein Vorschlag zum Kennenlernen, möglichst innerhalb von acht Wochen.</p>
-          <p class="price-action"><a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}?subject=3%20Termine%20anfragen">3 Termine anfragen</a></p>
+          <p class="price-action"><a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}?subject={{ settings.price_pack_small_count | default(value="3") }}%20Termine%20anfragen&amp;body=Hallo%20Thilo%2C%0A%0Aich%20m%C3%B6chte%20das%20Paket%20mit%20{{ settings.price_pack_small_count | default(value="3") }}%20Terminen%20buchen.%20Diese%20Tage%20und%20Uhrzeiten%20passen%20mir%3A%0A%0AMein%20Name%3A%0AMeine%20Telefonnummer%3A">Per E-Mail anfragen<span class="visually-hidden">: {{ settings.price_pack_small_count | default(value="3") }} Termine</span></a></p>
         </div>
         <div class="price-card">
           <div class="price-label">{{ settings.price_pack_count | default(value="10") }} Termine</div>
           <div class="price-amount">{{ pack_total }} €</div>
           <div class="price-duration">{{ settings.price_pack | default(value="169") }} € je Termin</div>
           <p class="price-hint">Übertragbar und 12 Monate gültig.</p>
-          <p class="price-action"><a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}?subject=10%20Termine%20anfragen">10 Termine anfragen</a></p>
+          <p class="price-action"><a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}?subject={{ settings.price_pack_count | default(value="10") }}%20Termine%20anfragen&amp;body=Hallo%20Thilo%2C%0A%0Aich%20m%C3%B6chte%20das%20Paket%20mit%20{{ settings.price_pack_count | default(value="10") }}%20Terminen%20buchen.%20Diese%20Tage%20und%20Uhrzeiten%20passen%20mir%3A%0A%0AMein%20Name%3A%0AMeine%20Telefonnummer%3A">Per E-Mail anfragen<span class="visually-hidden">: {{ settings.price_pack_count | default(value="10") }} Termine</span></a></p>
         </div>
       </div>
       <p class="price-note-text">Ein einzelner Termin ist jederzeit möglich. Wenn du die Arbeit in Ruhe kennenlernen möchtest, empfehle ich dir drei Termine. Über weitere Termine entscheidest du selbst. <a href="/preise-und-ablauf">Preis und Ablauf im Detail</a>.</p>
@@ -274,7 +240,7 @@
   <section class="section-white" id="unternehmen">
     <div class="container company-teaser">
       <h2 class="section-title">Für<br><em>Unternehmen</em></h2>
-      <p class="section-lead">Der Faszien-Tag im Unternehmen ist eine Idee für eine Zusammenarbeit auf Anfrage: Ich komme in Ihren Betrieb und biete Ihren Beschäftigten individuelle manuelle Behandlungen an. Eine persönliche Auszeit im Arbeitsalltag, mit der Sie Wertschätzung zeigen und Ihr Gesundheitsangebot ergänzen.</p>
+      <p class="section-lead">Am Faszien-Tag komme ich in Ihren Betrieb und behandle Ihre Beschäftigten einzeln. Das ist eine persönliche Auszeit im Arbeitsalltag, mit der Sie Wertschätzung zeigen und Ihr Gesundheitsangebot ergänzen. Umfang und Preis stimmen wir auf Anfrage ab.</p>
       <p class="about-actions"><a class="btn-primary" href="/unternehmen#anfrage">Faszien-Tag anfragen</a> <a class="text-link" href="/unternehmen">So läuft ein Faszien-Tag ab</a></p>
     </div>
   </section>
@@ -286,7 +252,7 @@
       <div class="anfahrt-cards">
         <div class="anfahrt-item"><div class="ai-icon"><svg class="icon"><use href="#icon-pin" xlink:href="#icon-pin"/></svg></div><div><h3>Adresse</h3><p>{{ full_address }}{% if announce_move %}<br>ab 1. Dezember 2026{% endif %}</p><a class="anfahrt-route" href="https://maps.google.com/?q={{ full_address | urlencode }}" target="_blank" rel="noopener noreferrer">Route in Google Maps öffnen</a></div></div>
         <div class="anfahrt-item"><div class="ai-icon"><svg class="icon"><use href="#icon-home" xlink:href="#icon-home"/></svg></div><div><h3>Hausbesuche</h3><p>Ich komme auch zu dir nach Hause{% if area %}: {{ area }}{% endif %}. Dafür berechne ich {{ settings.home_visit_surcharge | default(value="15") }} € Fahrtpauschale.</p></div></div>
-        <div class="anfahrt-item"><div class="ai-icon"><svg class="icon"><use href="#icon-clock" xlink:href="#icon-clock"/></svg></div><div><h3>Termine</h3><p>{{ settings.hours_weekday | default(value="Mo–Fr: 16:00–22:00 Uhr") }}<br>{{ settings.hours_saturday | default(value="Sa: 9:00–19:00 Uhr") }}{% if settings.travel_times %}<br>{{ settings.travel_times }}{% endif %}</p></div></div>
+        <div class="anfahrt-item"><div class="ai-icon"><svg class="icon"><use href="#icon-clock" xlink:href="#icon-clock"/></svg></div><div><h3>Termine</h3><p>{{ settings.hours_weekday | default(value="Mo–Fr 5:00–23:30 Uhr") }}<br>{{ settings.hours_saturday | default(value="Sa 5:00–23:30 Uhr") }}{% if settings.travel_times %}<br>{{ settings.travel_times }}{% endif %}</p></div></div>
       </div>
     </div>
   </section>
@@ -309,7 +275,7 @@
     <div class="cta-inner container">
       <h2>Nimm dir<br><em style="font-style:italic;font-weight:300">die {{ dur }} Minuten.</em></h2>
       <p>Wähle deinen Termin und gib deine Kontaktdaten an. Die Buchung wird verbindlich, sobald du sie per E-Mail bestätigst.</p>
-      <a class="btn-cta-large" href="{{ book }}">Termin vereinbaren</a>
+      <a class="btn-cta-large" href="{{ book }}">Termin buchen</a>
       <p class="cta-micro">{{ dur }} Minuten · {{ single }} €</p>
       <div class="cta-contact">
         <a class="btn-secondary" href="https://wa.me/{{ settings.phone_raw | default(value='+4915234007225') | replace(from='+', to='') }}" target="_blank" rel="noopener noreferrer">Termin per WhatsApp anfragen</a>
@@ -322,34 +288,11 @@
 
   </main>
 
-  <footer class="footer footer-airy">
-      <div class="footer-grid">
-        <div class="footer-col"><h3>Kontakt</h3><address>
-            Thilo Seifried<br>
-            {{ street }}<br>
-            {{ zip }} {{ city }}<br><br>
-            <a href="tel:{{ settings.phone_raw | default(value='+4915234007225') }}">{{ settings.phone | default(value="+49 152 34 00 72 25") }}</a><br>
-            <a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}">{{ settings.email_contact | default(value="termin@faszienbehandlung.jetzt") }}</a>
-          </address></div>
-        <div class="footer-col"><h3>Termine</h3><p>{{ settings.hours_weekday | default(value="Mo–Fr: 16:00–22:00 Uhr") }}<br>{{ settings.hours_saturday | default(value="Sa: 9:00–19:00 Uhr") }}<br>So: geschlossen</p></div>
-        <div class="footer-col"><h3>Einzugsgebiet</h3><p>Praxis: {{ short }}{% if area %}<br>Hausbesuche: {{ area }}{% endif %}</p></div>
-        <div class="footer-col"><h3>Navigation</h3><p>
-            <a href="/ueber-mich">Über mich</a><br>
-            <a href="#ablauf">Ablauf</a><br>
-            <a href="#preise">Preise</a><br>
-            <a href="/unternehmen">Unternehmen</a><br>
-            <a href="#faq">FAQ</a>
-          </p></div>
-      </div>
-      <div class="footer-bottom">
-        <span>© 2026 Thilo Seifried · Gantke® Faszienbehandlung · {{ short }}</span>
-        {% include "_footer_legal.html" %}
-      </div>
-    </footer>
+  {% include "_site_footer.html" %}
 
 
   <script type="module" src="/static/moments/moments.js"></script>
   <script src="/static/js/main.js?v=4" defer></script>
-  <script src="/static/js/accessibility.js" defer></script>
+  <script src="/static/js/accessibility.js?v=2" defer></script>
 </body>
 </html>

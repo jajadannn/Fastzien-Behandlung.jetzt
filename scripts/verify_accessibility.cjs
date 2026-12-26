@@ -49,7 +49,7 @@ const results = [], external = new Set(), errors = [];
   await page.waitForLoadState('load');
   if(!(await page.getByText('Deine Erklärung prüfen',{exact:true}).isVisible())) {fs.writeFileSync(path.join(out,'nojs-failure.html'),await page.content());throw Error('No-JS review missing: '+await page.title());}
   await page.getByRole('button',{name:'Widerruf bestätigen',exact:true}).click();
-  if(!(await page.getByText('Dein Widerruf ist eingegangen',{exact:true}).isVisible()))throw Error('No-JS receipt missing');
+  if(!(await page.getByText('Dein Widerruf ist eingegangen',{exact:true}).waitFor({timeout:10000}).then(()=>true,()=>false)))throw Error('No-JS receipt missing');
   if(!process.env.SKIP_SCREENSHOTS)await page.screenshot({path:path.join(out,'withdrawal-receipt-nojs.png'),fullPage:true});
   await noJs.close();await browser.close();
   const report={results,external:[...external],errors,noJsWithdrawal:true};

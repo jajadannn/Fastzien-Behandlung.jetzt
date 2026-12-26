@@ -26,9 +26,9 @@ assert(['localhost','127.0.0.1'].includes(new URL(base).hostname));
  const login=await context.request.post(base+'/api/auth/login',{headers:{Origin:base},data:{email:'preview@example.test',password:'preview-local-only'}});assert(login.ok());
  await page.goto(base+'/admin/appointments');
  const trigger=page.getByRole('button',{name:'Stornieren',exact:true}).first();await trigger.focus();await page.keyboard.press('Enter');
- const dialog=page.getByRole('dialog',{name:'Termin stornieren',exact:true});await dialog.waitFor();
+ const dialog=page.getByRole('dialog',{name:'Termin stornieren',exact:true});await dialog.waitFor();await page.waitForTimeout(400); // opening transition
  assert(await page.locator('#cancel-suggest-1:focus').count());
- await page.keyboard.press('Shift+Tab');assert.equal(await page.locator(':focus').innerText(),'Stornieren & Senden');
+ await page.keyboard.press('Shift+Tab');assert.equal(await page.locator(':focus').innerText(),'Termin stornieren');
  await page.keyboard.press('Tab');assert(await page.locator('#cancel-suggest-1:focus').count());
  await page.keyboard.press('Escape');assert(!(await dialog.isVisible()));assert.equal(await page.locator(':focus').innerText(),'Stornieren');
  console.log('PASS: dialog initial focus, Tab containment, Escape and restored trigger focus');

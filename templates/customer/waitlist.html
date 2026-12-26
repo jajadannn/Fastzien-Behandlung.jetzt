@@ -7,41 +7,28 @@
   <link rel="icon" href="/favicon.v1.ico">
   <link rel="preload" href="/fonts/cormorant-garamond-normal-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/dm-sans-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/main.css?v=33">
-  <link rel="stylesheet" href="/static/css/customer.css?v=4">
+  <link rel="stylesheet" href="/static/css/main.css?v=34">
+  <link rel="stylesheet" href="/static/css/customer.css?v=6">
 </head>
 <body>
   <nav class="skip-navigation" aria-label="Seiteneinstieg"><a class="skip-link" href="#main-content">Zum Inhalt</a></nav>
 
   {% include "_icon_sprite.html" %}
-  <nav class="portal-nav">
-    <a href="/" class="portal-logo">
-      <picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img src="/static/images/logo-240.png" alt="Faszienbehandlung" height="32"></picture>
-      <span>Kundenportal</span>
-    </a>
-    <div class="portal-nav-links">
-      <a href="/portal">Dashboard</a>
-      <a href="/portal/book">Buchen</a>
-      <a href="/portal/appointments">Termine</a>
-      <a href="/portal/credits">Guthaben</a>
-      <a href="/portal/profile">Profil</a>
-      {% if is_admin %}<a href="/admin" class="nav-admin"><svg class="icon"><use href="#icon-settings" xlink:href="#icon-settings"/></svg> Admin</a>{% endif %}
-      <a href="/logout" class="nav-logout" style="text-decoration: none;">Abmelden</a>
-    </div>
-  </nav>
+  {% set page = "waitlist" %}{% include "_portal_nav.html" %}
 
   <noscript><p class="script-fallback">Diese Funktion benötigt JavaScript. Für Hilfe und Terminabstimmung erreichst du die Praxis über <a href="/impressum">Telefon oder E-Mail</a>. <a href="/widerruf">Vertrag widerrufen</a> funktioniert auch ohne JavaScript.</p></noscript>
   <main tabindex="-1" id="main-content" class="portal-main">
     <div class="portal-container">
       <div class="portal-welcome">
         <h1>Warteliste</h1>
-        <p>Du wirst per E-Mail benachrichtigt wenn ein Termin frei wird.</p>
+        <p>Du bekommst eine E-Mail, wenn an diesen Tagen ein Termin frei wird.</p>
       </div>
 
+      <div id="error-msg" class="portal-error" style="display:none" role="alert"></div>
       {% if waitlist | length == 0 %}
       <div class="empty-state">
         <div class="empty-icon"><svg class="icon"><use href="#icon-clipboard" xlink:href="#icon-clipboard"/></svg></div>
-        <h3>Keine Einträge</h3>
+        <h2>Keine Einträge</h2>
         <p>Du stehst auf keiner Warteliste.</p>
         <a href="/portal/appointments" class="auth-btn" style="display:inline-block;text-decoration:none;text-align:center;">Zur Terminseite</a>
       </div>
@@ -50,11 +37,11 @@
         {% for entry in waitlist %}
         <div class="appointment-card">
           <div class="apt-details">
-            <div class="apt-time"><svg class="icon"><use href="#icon-calendar" xlink:href="#icon-calendar"/></svg> {{ entry.date }}</div>
-            <div class="apt-type">{% if entry.notified %}Benachrichtigt{% else %}Warte auf freien Termin{% endif %}</div>
+            <div class="apt-time"><svg class="icon"><use href="#icon-calendar" xlink:href="#icon-calendar"/></svg> {{ entry.date | format_date(format="%d.%m.%Y") }}</div>
+            <div class="apt-type">{% if entry.notified %}Benachrichtigt{% else %}Noch nichts frei{% endif %}</div>
           </div>
           <div class="apt-actions">
-            <button class="btn-cancel remove-waitlist-entry" data-date="{{ entry.date }}">Entfernen</button>
+            <button class="btn-cancel remove-waitlist-entry" data-date="{{ entry.date }}" aria-label="Eintrag für den {{ entry.date | format_date(format='%d.%m.%Y') }} entfernen">Entfernen</button>
           </div>
         </div>
         {% endfor %}
@@ -65,14 +52,20 @@
 
   <script>
     async function removeFromWaitlist(date, btn) {
-      const res = await fetch('/api/appointments/waitlist/remove', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ date }),
-      });
-      const data = await res.json();
-      if (data.success) {
+      const error = document.getElementById('error-msg');
+      error.style.display = 'none';
+      try {
+        const res = await fetch('/api/appointments/waitlist/remove', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ date }),
+        });
+        if (!(await res.json()).success) throw new Error();
+        if (document.querySelectorAll('.appointment-card').length === 1) return location.reload();
         btn.closest('.appointment-card').remove();
+      } catch (err) {
+        error.textContent = 'Der Eintrag konnte nicht entfernt werden. Bitte versuche es erneut.';
+        error.style.display = 'block';
       }
     }
     document.querySelectorAll('.remove-waitlist-entry').forEach(button => {
@@ -80,7 +73,7 @@
     });
   </script>
   {% include "_service_footer.html" %}
-  <script src="/static/js/accessibility.js" defer></script>
+  <script src="/static/js/accessibility.js?v=2" defer></script>
   <script src="/static/js/main.js?v=4" defer></script>
 </body>
 </html>

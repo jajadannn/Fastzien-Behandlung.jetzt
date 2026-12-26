@@ -9,61 +9,72 @@
   <link rel="icon" href="/favicon.v1.ico">
   <link rel="preload" href="/fonts/cormorant-garamond-normal-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/dm-sans-latin.v1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/main.css?v=33">
-  <link rel="stylesheet" href="/static/css/customer.css?v=4">
+  <link rel="stylesheet" href="/static/css/main.css?v=34">
+  <link rel="stylesheet" href="/static/css/customer.css?v=6">
 </head>
 <body data-practice-address="{{ settings.address_street | default(value='Im Kapellenösch 9') }}, {{ settings.address_zip | default(value='78628') }} {{ settings.address_city | default(value='Rottweil') }}" data-home-address="{{ customer_address | default(value='') }}" data-session-price="{{ session_price }}" data-duration="{{ settings.appointment_duration_min | default(value='90') }}" data-surcharge="{{ settings.home_visit_surcharge | default(value='15') }}" data-credits="{{ remaining_credits }}" data-guest-booking="{% if is_guest %}true{% else %}false{% endif %}">
   <nav class="skip-navigation" aria-label="Seiteneinstieg"><a class="skip-link" href="#main-content">Zum Inhalt</a></nav>
 
   {% include "_icon_sprite.html" %}
-  <nav class="portal-nav">
+  {% if is_guest %}
+  <nav class="portal-nav" aria-label="Hauptnavigation">
     <a href="/" class="portal-logo">
       <picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img src="/static/images/logo-240.png" alt="Faszienbehandlung" height="32"></picture>
-      <span>{% if is_guest %}Termin buchen{% else %}Kundenportal{% endif %}</span>
+      <span>Termin buchen</span>
     </a>
-    <div class="portal-nav-links">
-      {% if is_guest %}<a href="/">Zur Startseite</a><a href="/login">Kundenportal</a>{% else %}
-      <a href="/portal">Dashboard</a>
-      <a href="/portal/book" class="active" aria-current="page">Buchen</a>
-      <a href="/portal/appointments">Termine</a>
-      <a href="/portal/credits">Guthaben</a>
-      <a href="/portal/profile">Profil</a>
-      {% if is_admin %}<a href="/admin" class="nav-admin"><svg class="icon"><use href="#icon-settings" xlink:href="#icon-settings"/></svg> Admin</a>{% endif %}
-      <a href="/logout" class="nav-logout" style="text-decoration: none;">Abmelden</a>
-      {% endif %}
-    </div>
+    <div class="portal-nav-links"><a href="/">Zur Startseite</a><a href="/login">Kundenportal</a></div>
   </nav>
+  {% else %}{% set page = "book" %}{% include "_portal_nav.html" %}{% endif %}
 
   <noscript><p class="script-fallback">Diese Funktion benötigt JavaScript. Für Hilfe und Terminabstimmung erreichst du die Praxis über <a href="/impressum">Telefon oder E-Mail</a>. <a href="/widerruf">Vertrag widerrufen</a> funktioniert auch ohne JavaScript.</p></noscript>
   <main tabindex="-1" id="main-content" class="portal-main">
     <div class="portal-container">
       <div class="portal-welcome">
         <h1><svg class="icon"><use href="#icon-calendar" xlink:href="#icon-calendar"/></svg> Termin buchen</h1>
-        {% if is_guest %}<p>Wähle einen Termin, gib deine Kontaktdaten an und bestätige die Buchung per E-Mail. Du brauchst kein Konto.</p>
-        <p>Ca. {{ settings.appointment_duration_min | default(value="90") }} Minuten · {{ settings.price_single | default(value="195") }} € · Zahlung bar oder per Überweisung.</p>
+        {% if confirmation_mode %}{% elif is_guest %}<p>Wähle einen Termin, gib deine Kontaktdaten an und bestätige die Buchung per E-Mail. Du brauchst kein Konto.</p>
+        <p>Ca. {{ settings.appointment_duration_min | default(value="90") }} Minuten · {{ session_price | money }} · Zahlung bar oder per Überweisung.</p>
         <p class="booking-fineprint">Wellness- und Körperarbeit. Keine Erstattung durch Krankenkassen oder Versicherungen. Bei Beschwerden mit Krankheitswert bitte vorher ärztlich abklären.</p>
         {% else %}<p>Wähle einen verfügbaren Termin</p>{% endif %}
         {% if remaining_credits > 0 %}
-        <div class="credits-badge"><svg class="icon"><use href="#icon-ticket" xlink:href="#icon-ticket"/></svg> Du hast {{ remaining_credits }} Sitzung(en) auf deiner 10er-Karte</div>
+        <div class="credits-badge"><svg class="icon"><use href="#icon-ticket" xlink:href="#icon-ticket"/></svg> Du hast noch {{ remaining_credits }} {% if remaining_credits == 1 %}Sitzung{% else %}Sitzungen{% endif %} Paketguthaben</div>
         {% endif %}
       </div>
 
-      <div id="error-msg" role="alert" class="portal-error" style="display:none"></div>
       <div id="success-msg" role="status" class="portal-success" style="display:none"></div>
 
       {% if confirmation_mode %}
         {% if guest_request %}
         <form id="guest-confirm-form" class="booking-confirmation" action="/api/guest-booking/confirm" method="post">
           <h2>Deinen Termin verbindlich buchen</h2>
-          <p>{{ guest_request.date }} · {{ guest_request.time }} Uhr · {% if guest_request.is_home_visit %}Hausbesuch{% else %}Praxis in {{ settings.address_city | default(value="Rottweil") }}{% endif %}</p>
-          <p><strong>Gesamtpreis: {{ booking_total_display }} €</strong> · ca. {{ settings.appointment_duration_min | default(value="90") }} Minuten, einschließlich Vorgespräch und Übungen{% if guest_request.is_home_visit %} und Fahrtpauschale{% endif %}. Zahlung bar oder per Überweisung. Keine Vorauszahlung.</p>
+          <dl class="booking-facts" id="booking-facts">
+            <div><dt>Termin</dt><dd>{{ booking_date }}, {{ guest_request.time }} Uhr</dd></div>
+            <div><dt>Ort</dt><dd>{% if guest_request.is_home_visit %}Hausbesuch, {{ guest_request.street }}, {{ guest_request.zip_code }} {{ guest_request.city }}{% else %}{{ practice_address }}{% endif %}</dd></div>
+            <div><dt>Dauer</dt><dd>ca. {{ settings.appointment_duration_min | default(value="90") }} Minuten mit Vorgespräch und Übungen</dd></div>
+            <div><dt>Gesamtpreis</dt><dd><strong>{{ booking_total_display }}</strong>{% if guest_request.is_home_visit %} inklusive Fahrtpauschale{% endif %}, bar oder per Überweisung, keine Vorauszahlung</dd></div>
+            <div><dt>Absage</dt><dd>möglich bis {{ booking_deadline }}</dd></div>
+          </dl>
           <p>Leistung und Anbieter: Thilo Seifried, Gantke® Faszienbehandlung als Wellness- und Körperarbeit. <a href="/buchungsbedingungen" target="_blank" rel="noopener">Buchungsbedingungen, Widerrufsbelehrung und Musterformular (neues Fenster)</a>. Das gesetzliche Widerrufsrecht bleibt von der Stornofrist unberührt.</p>
-          <label class="checkbox-label"><input type="checkbox" name="early_start_requested" value="true"><span>Falls der Termin innerhalb von 14 Tagen stattfindet: Ich verlange ausdrücklich den Leistungsbeginn vor Ablauf der Widerrufsfrist. Mir ist bekannt, dass mein Widerrufsrecht bei vollständiger Vertragserfüllung erlischt. Alternativ kann ich einen späteren Termin wählen.</span></label>
+          {% if needs_early_start %}<label class="checkbox-label"><input type="checkbox" name="early_start_requested" value="true" required><span>Der Termin liegt innerhalb der 14-tägigen Widerrufsfrist. Ich verlange ausdrücklich den Leistungsbeginn vor Ablauf der Widerrufsfrist. Mir ist bekannt, dass mein Widerrufsrecht bei vollständiger Vertragserfüllung erlischt. Alternativ kann ich einen späteren Termin wählen.</span></label>{% endif %}
           <input type="hidden" name="expected_total" value="{{ booking_total }}"><input type="hidden" name="expected_duration" value="{{ settings.appointment_duration_min | default(value='90') }}">
-          <p>Absagen sind bis {{ settings.cancellation_hours | default(value="24") }} Stunden vor dem Termin möglich. Für Absagen oder Änderungen erreichst du mich unter <a href="tel:{{ settings.phone_raw | default(value='+4915234007225') }}">{{ settings.phone | default(value="+49 152 34 00 72 25") }}</a>.</p>
           <input type="hidden" name="token" value="{{ guest_request.token }}">
+          <div id="error-msg" class="portal-error" tabindex="-1" style="display:none"></div>
           <button type="submit" class="auth-btn">Termin kostenpflichtig buchen</button>
+          <p class="booking-other"><a href="/buchen">Anderen Termin wählen</a></p>
         </form>
+        <section id="booking-done" class="booking-confirmation" tabindex="-1" hidden data-start="{{ booking_start_utc }}" data-end="{{ booking_end_utc }}" data-location="{% if guest_request.is_home_visit %}Hausbesuch{% else %}{{ practice_address }}{% endif %}">
+          <h2>Dein Termin ist gebucht</h2>
+          <div id="booking-done-facts"></div>
+          <p>Buchungsnummer: <strong id="booking-number"></strong>. Die Bestätigung kommt per E-Mail an {{ guest_request.email }}. Nichts da? Schau auch im Spam-Ordner nach.</p>
+          <p>Zum Ändern oder Absagen ruf mich an oder schreib mir.</p>
+          <a class="btn-primary" id="booking-ics" download="termin-faszienbehandlung.ics">In den Kalender eintragen</a>
+        </section>
+        <div class="booking-contact booking-confirmation-contact">
+          <p>Fragen zum Termin?</p>
+          <div class="booking-contact-links">
+            <a href="tel:{{ settings.phone_raw | default(value='+4915234007225') }}">{{ settings.phone | default(value="+49 152 34 00 72 25") }}</a>
+            <a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}">E-Mail</a>
+          </div>
+        </div>
         {% else %}<div class="booking-confirmation"><h2>Dieser Link ist nicht mehr gültig</h2><p>Der Link ist abgelaufen oder wurde bereits verwendet. Falls du noch keine Buchungsbestätigung erhalten hast, wähle bitte einen neuen Termin.</p><a class="btn-primary" href="/buchen">Neuen Termin wählen</a></div>{% endif %}
       {% else %}
       <div class="booking-layout">
@@ -120,15 +131,26 @@
               <textarea id="booking-notes" rows="2" maxlength="1000" aria-describedby="booking-notes-help" placeholder="Organisatorische Hinweise"></textarea><small id="booking-notes-help">Bitte keine Gesundheitsangaben oder Diagnosen eintragen.</small>
             </div>
             {% endif %}
+            {% if is_guest %}<div class="booking-contract"><p id="booking-price" role="status"></p><p id="booking-location"></p></div>{% endif %}
             {% if not is_guest %}
             <div class="booking-contract"><h3>Deine Buchung im Überblick</h3><p>Gantke® Wellness- und Körperarbeit · ca. {{ settings.appointment_duration_min | default(value="90") }} Minuten · Vorgespräch und Übungen enthalten.</p><p id="booking-price" role="status"></p><p id="booking-location"></p><p>Zahlung bar oder per Überweisung. Keine Vorauszahlung. Keine Erstattung durch Krankenkassen oder Versicherungen.</p><p>Reguläre Absage bis {{ settings.cancellation_hours | default(value="24") }} Stunden vor dem Termin. Das gesetzliche Widerrufsrecht bleibt unberührt.</p><p>Anbieter: Thilo Seifried. <a href="/impressum" target="_blank" rel="noopener">Anbieterangaben</a> · <a href="/buchungsbedingungen" target="_blank" rel="noopener">Buchungsbedingungen, Widerrufsbelehrung und Musterformular</a> (neues Fenster)</p></div>
-            <label class="checkbox-label"><input id="early-start" type="checkbox"><span>Falls der Termin innerhalb von 14 Tagen stattfindet: Ich verlange ausdrücklich den Leistungsbeginn vor Ablauf der Widerrufsfrist. Mir ist bekannt, dass mein Widerrufsrecht bei vollständiger Vertragserfüllung erlischt. Alternativ kann ich einen späteren Termin wählen.</span></label>
+            <label class="checkbox-label" id="early-start-box" hidden><input id="early-start" type="checkbox"><span>Der Termin liegt innerhalb der 14-tägigen Widerrufsfrist. Ich verlange ausdrücklich den Leistungsbeginn vor Ablauf der Widerrufsfrist. Mir ist bekannt, dass mein Widerrufsrecht bei vollständiger Vertragserfüllung erlischt. Alternativ kann ich einen späteren Termin wählen.</span></label>
             {% endif %}
+            <div id="error-msg" class="portal-error" tabindex="-1" style="display:none"></div>
             <button type="submit" id="confirm-booking" class="auth-btn">
               <span class="btn-text">{% if is_guest %}Bestätigungslink anfordern{% else %}Termin kostenpflichtig buchen{% endif %}</span>
               <span class="btn-loader" style="display:none"></span>
             </button>
             </form>
+          </div>
+
+          <div class="booking-contact">
+            <p id="booking-contact-hint">Kein passender Termin dabei? Ruf mich an oder schreib mir.</p>
+            <div class="booking-contact-links">
+              <a href="tel:{{ settings.phone_raw | default(value='+4915234007225') }}">{{ settings.phone | default(value="+49 152 34 00 72 25") }}</a>
+              <a href="https://wa.me/{{ settings.phone_raw | default(value='+4915234007225') | replace(from='+', to='') }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}">E-Mail</a>
+            </div>
           </div>
         </div>
       </div>
@@ -136,9 +158,9 @@
     </div>
   </main>
 
-  <script src="/static/js/booking.js?v=2"></script>
+  <script src="/static/js/booking.js?v=4"></script>
   {% include "_service_footer.html" %}
-  <script src="/static/js/accessibility.js" defer></script>
+  <script src="/static/js/accessibility.js?v=2" defer></script>
   <script src="/static/js/main.js?v=4" defer></script>
 </body>
 </html>

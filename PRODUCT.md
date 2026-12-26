@@ -23,7 +23,7 @@ Personal, certified Gantke® fascia and bodywork delivered by Thilo Seifried, wi
 ## Operating Context
 
 - Sessions are ~90 minutes, either in-practice (Im Kapellenösch 9, 78628 Rottweil; moved from Schramberg-Sulgen in November 2026) or as a home visit (+15 € travel surcharge) in the Landkreis Rottweil, Landkreis Tuttlingen and Schwarzwald-Baar-Kreis. All location facts (address, place names, home-visit area, coordinates) are admin settings, not hardcoded copy.
-- Opening hours: Mo–Fr 16:00–22:00, Sa 9:00–19:00 (configurable in admin settings).
+- Opening hours: Mo–Fr 5:00–23:30, Sa 5:00–23:30, Sunday closed (configurable in admin settings; the texts for weekdays and Saturday also define the bookable slots, see `src/hours.rs`).
 - Pricing: single session (~195 €) or a 10-session credit pack (~169,90 €/session); both configurable in admin settings, not hardcoded truths.
 - No reimbursement by health insurers or other insurers. A receipt/invoice is provided. Payment is cash or bank transfer.
 - Cancellation is allowed up to 24 hours before the appointment via the customer portal; customers booking without portal access contact the practitioner by phone or email.

@@ -9,6 +9,9 @@ mod marketing;
 mod indexnow;
 mod security;
 mod analytics;
+mod calendar_health;
+mod display;
+mod hours;
 
 use actix_web::{web, App, HttpServer, middleware::from_fn};
 use actix_files as fs;
@@ -35,15 +38,7 @@ async fn main() -> std::io::Result<()> {
     // Initialize templates
     let mut tera = Tera::new("templates/**/*.html").expect("Failed to load templates");
 
-    // Custom filter: format_date - converts "YYYY-MM-DD HH:MM:SS" to German format
-    tera.register_filter("format_date", |value: &tera::Value, args: &std::collections::HashMap<String, tera::Value>| {
-        let s = value.as_str().unwrap_or("");
-        let format = args.get("format")
-            .and_then(|v| v.as_str())
-            .unwrap_or("%d.%m.%Y %H:%M");
-
-        Ok(tera::Value::String(format_date(s, format)))
-    });
+    display::register_filters(&mut tera);
 
     let tera_data = web::Data::new(tera);
 
@@ -71,6 +66,20 @@ async fn main() -> std::io::Result<()> {
             }
         });
     }
+    // Online booking depends on the calendar connection; report an outage early.
+    {
+        let (db, admin_email, base_url) = (db_data.clone(), config.admin_email.clone(), config.base_url.clone());
+        tokio::spawn(async move {
+            loop {
+                calendar_health::check(&db).await;
+                {
+                    let conn = db.lock().unwrap_or_else(|e| e.into_inner());
+                    if calendar_health::queue_alert(&conn, &admin_email, &base_url).is_err() { log::error!("Calendar alert could not be queued"); }
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(1800)).await;
+            }
+        });
+    }
     // Background task: send reminders + review prompts every hour
     {
         let db_bg = db_data.clone();
@@ -78,12 +87,12 @@ async fn main() -> std::io::Result<()> {
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
-                let appointments = {
+                let (appointments, address) = {
                     let conn = db_bg.lock().unwrap_or_else(|e| e.into_inner());
                     let _ = conn.execute("DELETE FROM booking_requests WHERE created_at < datetime('now','-1 day')", []);
                     let _ = conn.execute("DELETE FROM revoked_sessions WHERE expires_at < strftime('%s','now')", []);
                     let _ = conn.execute("DELETE FROM email_outbox WHERE sent_at < datetime('now','-30 days')", []);
-                    crate::models::appointment::Appointment::find_needing_reminders(&conn).unwrap_or_default()
+                    (crate::models::appointment::Appointment::find_needing_reminders(&conn).unwrap_or_default(), models::settings::SiteSetting::practice_address(&conn))
                 };
                 for apt in appointments {
                     if let Ok(dt) = chrono::NaiveDateTime::parse_from_str(&apt.start_time, "%Y-%m-%d %H:%M:%S") {
@@ -91,7 +100,7 @@ async fn main() -> std::io::Result<()> {
                         let time_s = dt.format("%H:%M").to_string();
                         if let (Some(email), Some(name)) = (&apt.customer_email, &apt.customer_name) {
                             let duration = chrono::NaiveDateTime::parse_from_str(&apt.end_time, "%Y-%m-%d %H:%M:%S").map(|end| (end-dt).num_minutes()).unwrap_or(0);
-                            es_bg.send_appointment_reminder(email, name, &date_s, &time_s, apt.is_home_visit, duration);
+                            es_bg.send_appointment_reminder(email, name, &date_s, &time_s, apt.is_home_visit, &address, duration);
                         }
                         let conn = db_bg.lock().unwrap_or_else(|e| e.into_inner());
                         let _ = crate::models::appointment::Appointment::mark_reminder_sent(&conn, apt.id);
@@ -223,20 +232,4 @@ async fn main() -> std::io::Result<()> {
     .bind(&bind_addr)?
     .run()
     .await
-}
-
-fn format_date(value: &str, format: &str) -> String {
-    ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"]
-        .iter().find_map(|input| chrono::NaiveDateTime::parse_from_str(value, input).ok())
-        .map(|date| date.format(format).to_string()).unwrap_or_else(|| value.to_owned())
-}
-
-#[cfg(test)]
-mod date_filter_tests {
-    #[test]
-    fn invalid_unicode_dates_are_not_sliced_at_byte_boundaries() {
-        let value = "äöü日本語ungültiges Datum";
-        assert_eq!(super::format_date(value, "%d.%m.%Y"), value);
-        assert_eq!(super::format_date("2026-10-08 16:30", "%d.%m.%Y %H:%M"), "08.10.2026 16:30");
-    }
 }

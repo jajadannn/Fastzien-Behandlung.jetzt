@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Seite nicht gefunden | Faszienbehandlung Thilo Seifried{% endblock %}
 {% block body %}
+{% set page = "" %}{% include "_topbar.html" %}
 <main id="main-content" class="legal-content">
   <h1>Diese Seite wurde nicht gefunden</h1>
   <p>Die Adresse ist möglicherweise nicht mehr aktuell. Hier findest du die wichtigsten Einstiege:</p>
-  <p><a class="btn-primary" href="/">Zur Startseite</a> <a href="/buchen">Termin wählen</a></p>
-  <p><a href="/preise-und-ablauf">Preise und Ablauf</a> · <a href="/impressum">Kontakt</a></p>
+  <p class="about-actions"><a class="btn-primary" href="/">Zur Startseite</a> <a class="text-link" href="/buchen">Termin buchen</a> <a class="text-link" href="/preise-und-ablauf">Preise und Ablauf</a> <a class="text-link" href="/impressum">Kontakt</a></p>
 </main>
 {% endblock %}

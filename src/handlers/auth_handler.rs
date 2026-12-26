@@ -63,15 +63,23 @@ pub async fn verify_email_page(
     let mut ctx = tera::Context::new();
     match Customer::find_by_verification_token(&conn, &token) {
         Ok(Some(customer)) => {
-            if Customer::mark_email_verified(&conn, customer.id).is_err() {
-                return HttpResponse::InternalServerError().body("Bestätigung fehlgeschlagen. Bitte erneut versuchen.");
-            }
-            ctx.insert("success", &true);
-            ctx.insert("message", "Deine E-Mail-Adresse wurde erfolgreich bestätigt. Du kannst jetzt alle Funktionen nutzen.");
+            let pending = Customer::pending_email(&conn, customer.id).ok().flatten();
+            let result = match &pending {
+                Some(email) => Customer::confirm_email_change(&conn, customer.id, email),
+                None => Customer::mark_email_verified(&conn, customer.id).map(|_| true),
+            };
+            let (success, message) = match (result, pending) {
+                (Ok(true), Some(email)) => (true, format!("Deine neue E-Mail-Adresse {email} gilt ab jetzt. Melde dich damit neu an. Falls du deine Termine abonniert hast, hole dir im Portal den neuen Kalenderlink.")),
+                (Ok(true), None) => (true, "Deine E-Mail-Adresse ist bestätigt. Du kannst jetzt alle Funktionen nutzen.".to_owned()),
+                (Ok(false), _) => (false, "Diese E-Mail-Adresse gehört inzwischen zu einem anderen Konto. Deine bisherige Adresse gilt weiter.".to_owned()),
+                (Err(_), _) => return HttpResponse::InternalServerError().body("Bestätigung fehlgeschlagen. Bitte erneut versuchen."),
+            };
+            ctx.insert("success", &success);
+            ctx.insert("message", &message);
         }
         _ => {
             ctx.insert("success", &false);
-            ctx.insert("message", "Der Bestätigungslink ist ungültig oder abgelaufen. Bitte fordere einen neuen Link in deinem Kundenportal an.");
+            ctx.insert("message", "Der Bestätigungslink ist ungültig oder abgelaufen. Fordere im Kundenportal einen neuen an.");
         }
     }
 

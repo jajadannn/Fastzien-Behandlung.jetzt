@@ -5,28 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Termine – Admin</title>
   <link rel="icon" href="/favicon.v1.ico">
-  <link rel="stylesheet" href="/static/css/main.css?v=33">
-  <link rel="stylesheet" href="/static/css/admin.css?v=1">
+  <link rel="stylesheet" href="/static/css/main.css?v=34">
+  <link rel="stylesheet" href="/static/css/admin.css?v=2">
 </head>
 <body>
   <nav class="skip-navigation" aria-label="Seiteneinstieg"><a class="skip-link" href="#main-content">Zum Inhalt</a></nav>
 
   {% include "_icon_sprite.html" %}
-  <nav class="admin-nav">
-    <a href="/" class="admin-logo"><picture><source srcset="/static/images/logo-184.webp" type="image/webp"><img src="/static/images/logo-240.png" alt="" height="30"></picture><span>Admin</span></a>
-    <div class="admin-nav-links">
-      <a href="/admin">Übersicht</a>
-      <a href="/admin/customers">Kunden</a>
-      <a href="/admin/appointments" class="active" aria-current="page">Termine</a>
-      <a href="/admin/payments">Zahlungen</a>
-      <a href="/admin/stats">Statistiken</a>
-      <a href="/admin/faq">FAQ</a>
-      <a href="/admin/reviews">Bewertungen</a>
-      <a href="/admin/settings">Einstellungen</a>
-      <a href="/" class="nav-site" aria-label="Website öffnen"><svg class="icon"><use href="#icon-globe" xlink:href="#icon-globe"/></svg></a>
-      <a href="/logout" class="nav-logout" style="text-decoration: none;">Abmelden</a>
-    </div>
-  </nav>
+  {% set page = "appointments" %}{% include "_admin_nav.html" %}
   <noscript><p class="script-fallback">Diese Funktion benötigt JavaScript. Für Hilfe und Terminabstimmung erreichst du die Praxis über <a href="/impressum">Telefon oder E-Mail</a>. <a href="/widerruf">Vertrag widerrufen</a> funktioniert auch ohne JavaScript.</p></noscript>
   <main tabindex="-1" id="main-content" class="admin-main">
     <div class="admin-container">
@@ -34,7 +20,7 @@
       <!-- Create appointment form -->
       <div style="background:white;border-radius:12px;padding:24px;margin-bottom:24px;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
         <h2 style="margin:0 0 16px;color:#1a2a33;">Termin manuell anlegen / Zeit blockieren</h2>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end;">
+        <div class="admin-form-grid">
           <div class="form-group" style="margin:0;">
             <label for="new-apt-time">Datum & Uhrzeit</label>
             <input type="datetime-local" id="new-apt-time" style="width:100%;">
@@ -43,10 +29,8 @@
             <label for="new-apt-customer">Kunde (leer = Blockierung)</label>
             <select id="new-apt-customer" style="width:100%;padding:10px;border:1px solid #d0e4ee;border-radius:8px;">
               <option value="">— Zeitblock (kein Kunde) —</option>
-              {% for apt in appointments %}
-              {% if apt.customer_id and apt.customer_name %}
-              <option value="{{ apt.customer_id }}">{{ apt.customer_name }}</option>
-              {% endif %}
+              {% for c in customers %}
+              <option value="{{ c.id }}">{% if c.first_name or c.last_name %}{{ c.first_name }} {{ c.last_name }}{% else %}{{ c.email }}{% endif %}</option>
               {% endfor %}
             </select>
           </div>
@@ -74,22 +58,22 @@
                   <a href="/admin/customers/{{ apt.customer_id }}">{{ apt.customer_name | default(value="–") }}</a>
                 {% endif %}
               </td>
-              <td>{{ apt.appointment_type }}</td>
+              <td>{{ apt.appointment_type | label }}</td>
               <td><span class="icon-label">{% if apt.is_home_visit %}<svg class="icon"><use href="#icon-home" xlink:href="#icon-home"/></svg> Hausbesuch{% else %}<svg class="icon"><use href="#icon-clinic" xlink:href="#icon-clinic"/></svg> Praxis{% endif %}</span></td>
-              <td><span class="status-badge status-{{ apt.status }}">{{ apt.status }}</span></td>
+              <td><span class="status-badge status-{{ apt.status }}">{{ apt.status | label }}</span></td>
               <td>
                 {% if apt.status == "confirmed" %}
                 <div style="display:flex;gap:6px;align-items:center;">
-                  <input type="text" value="{{ apt.therapist_notes }}" id="tnote-{{ apt.id }}"
+                  <input type="text" maxlength="1000" value="{{ apt.therapist_notes }}" id="tnote-{{ apt.id }}"
                     aria-label="Organisatorische Notiz zum Termin" placeholder="Keine Gesundheitsangaben"
                     style="font-size:12px;padding:4px 8px;border:1px solid #d0e4ee;border-radius:6px;width:160px;">
-                  <button aria-label="Organisatorische Notiz speichern" onclick="saveTherapistNote({{ apt.id }})" class="btn-small" style="font-size:11px;padding:4px 8px;"><svg class="icon" style="width:13px;height:13px;display:block"><use href="#icon-save" xlink:href="#icon-save"/></svg></button>
+                  <button aria-label="Organisatorische Notiz speichern" type="button" onclick="saveTherapistNote({{ apt.id }}, this)" class="btn-small" style="font-size:11px;padding:4px 8px;"><svg class="icon" style="width:13px;height:13px;display:block"><use href="#icon-save" xlink:href="#icon-save"/></svg></button>
                 </div>
                 {% else %}
                 <span style="color:var(--text-light);font-size:12px;">{{ apt.therapist_notes }}</span>
                 {% endif %}
               </td>
-              <td>{% if apt.status == "confirmed" %}<button onclick="openCancelModal({{ apt.id }})" class="btn-small btn-danger">Stornieren</button>{% endif %}</td>
+              <td>{% if apt.status == "confirmed" %}<button type="button" data-name="{{ apt.customer_name | default(value='–') }}" data-when="{{ apt.start_time | format_date(format='%d.%m.%Y um %H:%M Uhr') }}" onclick="openCancelModal({{ apt.id }}, this.dataset.name, this.dataset.when)" class="btn-small btn-danger">Stornieren</button>{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -98,33 +82,8 @@
     </div>
   </main>
 
-  <div id="cancel-modal-overlay" class="admin-modal-overlay">
-    <div class="admin-modal">
-      <h2>Termin stornieren</h2>
-      <p>Möchtest du dem Kunden alternative Termine vorschlagen? (Optional)</p>
-
-      <div class="portal-form">
-        <input type="hidden" id="cancel-appointment-id">
-        <div class="form-group">
-          <label for="cancel-suggest-1">Vorschlag 1 (Optional)</label>
-          <input type="datetime-local" id="cancel-suggest-1">
-        </div>
-        <div class="form-group">
-          <label for="cancel-suggest-2">Vorschlag 2 (Optional)</label>
-          <input type="datetime-local" id="cancel-suggest-2">
-        </div>
-
-        <div class="modal-actions">
-          <button class="btn-small" onclick="closeCancelModal()" style="background:#e5e7eb; color:#374151;">Abbrechen</button>
-          <button class="btn-small btn-danger" onclick="confirmCancelWithSuggestions()" id="btn-cancel-confirm">
-            <span class="btn-text">Stornieren & Senden</span>
-            <span class="btn-loader" style="display:none"></span>
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <script src="/static/js/admin.js?v=6"></script>
+  {% include "_admin_cancel_dialog.html" %}
+  <script src="/static/js/admin.js?v=7"></script>
   <script>
     async function createAppointment() {
       const startTime = document.getElementById('new-apt-time').value;
@@ -132,7 +91,7 @@
       const notes = document.getElementById('new-apt-notes').value;
       const msg = document.getElementById('create-apt-msg');
 
-      if (!startTime) { alert('Bitte Datum und Uhrzeit angeben'); return; }
+      if (!startTime) { msg.style.color = '#b42b21'; msg.textContent = 'Bitte Datum und Uhrzeit angeben.'; msg.style.display = 'block'; return; }
 
       const body = { start_time: startTime, notes: notes || null };
       if (customerId) body.customer_id = parseInt(customerId);
@@ -146,7 +105,7 @@
       msg.style.display = 'block';
       if (data.success) {
         msg.style.color = '#197943';
-        msg.textContent = '✓ Termin angelegt (ID: ' + data.appointment_id + ')';
+        msg.textContent = customerId ? 'Termin angelegt.' : 'Zeit blockiert.';
         setTimeout(() => location.reload(), 1500);
       } else {
         msg.style.color = '#b42b21';
@@ -154,23 +113,26 @@
       }
     }
 
-    async function saveTherapistNote(id) {
-      const notes = document.getElementById('tnote-' + id).value;
-      const res = await fetch('/api/admin/appointments/' + id + '/therapist-notes', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ notes }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        const btn = event.target;
-        btn.textContent = '✓';
-        setTimeout(() => btn.innerHTML = '<svg class="icon" style="width:13px;height:13px;display:block"><use href="#icon-save" xlink:href="#icon-save"/></svg>', 1500);
-      }
+    async function saveTherapistNote(id, button) {
+      const icon = button.innerHTML;
+      button.disabled = true;
+      let saved = false;
+      try {
+        const res = await fetch('/api/admin/appointments/' + id + '/therapist-notes', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ notes: document.getElementById('tnote-' + id).value }),
+        });
+        saved = res.ok && (await res.json()).success;
+      } catch (err) { /* reported below */ }
+      button.disabled = false;
+      if (!saved) { alert('Die Notiz konnte nicht gespeichert werden. Bitte versuche es erneut.'); return; }
+      button.textContent = '✓';
+      setTimeout(() => { button.innerHTML = icon; }, 1500);
     }
   </script>
   {% include "_service_footer.html" %}
-  <script src="/static/js/accessibility.js" defer></script>
+  <script src="/static/js/accessibility.js?v=2" defer></script>
   <script src="/static/js/main.js?v=4" defer></script>
 </body>
 </html>

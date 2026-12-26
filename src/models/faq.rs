@@ -160,7 +160,7 @@ mod tests {
 
     fn editor_template(name: &str, source: &str, context: &tera::Context) -> String {
         let mut tera = tera::Tera::default();
-        tera.add_raw_templates([(name, source), ("_icon_sprite.html", ""), ("_service_footer.html", "")]).unwrap();
+        tera.add_raw_templates([(name, source), ("_icon_sprite.html", ""), ("_service_footer.html", ""), ("_admin_nav.html", "")]).unwrap();
         tera.render(name, context).unwrap()
     }
 

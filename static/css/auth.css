@@ -115,3 +115,10 @@
 @media(max-width:480px){.auth-container{padding:0}.auth-form .form-group label{font-size:.95rem}.auth-card h1{font-size:1.85rem}}
 
 @media(prefers-reduced-motion:reduce){.auth-card{animation:none}}
+
+/* The footer spans the page instead of sitting in a box (review, December 2026). */
+.auth-body{padding:0;align-items:stretch;justify-content:flex-start}
+.auth-container{flex:1;align-items:center;padding:40px 24px}
+.auth-links a,.auth-back{display:inline-flex;align-items:center;min-height:32px}
+.auth-back{color:var(--text-mid)}
+@media(max-width:480px){.auth-container{padding:16px 12px}}

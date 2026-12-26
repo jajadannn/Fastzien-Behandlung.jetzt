@@ -154,7 +154,7 @@ pub(crate) mod test_support {
                 street TEXT DEFAULT '', zip_code TEXT DEFAULT '', city TEXT DEFAULT '', notes TEXT DEFAULT '',
                 is_admin INTEGER DEFAULT 0, email_verified INTEGER DEFAULT 1, calendar_token TEXT,
                 created_at TEXT DEFAULT '', updated_at TEXT DEFAULT '', reset_token TEXT,
-                reset_token_expires TEXT, verification_token TEXT, verification_token_expires TEXT
+                reset_token_expires TEXT, verification_token TEXT, verification_token_expires TEXT, pending_email TEXT
             );
             INSERT INTO customers (id, email, password_hash, reset_token, reset_token_expires,
                 verification_token, verification_token_expires)

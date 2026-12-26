@@ -98,7 +98,8 @@ export function once(el, fn, { threshold = 0.35, margin = '0px', rescue = 3000 }
 }
 
 export function split(el, unit = 'words') {
-  if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
+  // Whole words stay readable for screen readers; only single letters need a replacement name.
+  if (unit === 'chars' && !el.getAttribute('aria-label')) el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
   const inners = [];
   const wrap = (text, cls) => {
     const s = document.createElement('span');
@@ -127,13 +128,13 @@ export function split(el, unit = 'words') {
         n.replaceWith(frag);
       } else if (n.nodeType === 1 && !n.classList.contains('mo-w')) {
         // a link or button inside keeps its name: its words are hidden with the rest, so it is named first
-        if (n.matches('a[href], button') && !n.getAttribute('aria-label') && n.textContent.trim()) n.setAttribute('aria-label', n.textContent.replace(/\s+/g, ' ').trim());
+        if (unit === 'chars' && n.matches('a[href], button') && !n.getAttribute('aria-label') && n.textContent.trim()) n.setAttribute('aria-label', n.textContent.replace(/\s+/g, ' ').trim());
         walk(n);
       }
     });
   };
   walk(el);
-  el.querySelectorAll('.mo-w').forEach(w => w.setAttribute('aria-hidden', 'true'));
+  if (unit === 'chars') el.querySelectorAll('.mo-w').forEach(w => w.setAttribute('aria-hidden', 'true'));
   return inners;
 }
 

@@ -17,6 +17,7 @@ impl SiteSetting {
             "price_pack_count" | "price_pack_small_count" => value.parse::<i64>().is_ok_and(|n| (1..=1000).contains(&n)),
             "price_single" | "price_pack" | "price_pack_small" | "home_visit_surcharge" => value.replace(',', ".").parse::<f64>().is_ok_and(|n| n.is_finite() && (0.0..=1_000_000.0).contains(&n)),
             "vat_id" => value.is_empty() || (value.len() == 11 && value.starts_with("DE") && value[2..].bytes().all(|b| b.is_ascii_digit())),
+            "hours_weekday" | "hours_saturday" => crate::hours::parse(value).is_some(),
             "business_id" => value.chars().count() <= 30 && !value.chars().any(char::is_control),
             "geo_lat" => value.is_empty() || value.replace(',', ".").parse::<f64>().is_ok_and(|n| (-90.0..=90.0).contains(&n)),
             "geo_lng" => value.is_empty() || value.replace(',', ".").parse::<f64>().is_ok_and(|n| (-180.0..=180.0).contains(&n)),
@@ -42,6 +43,11 @@ impl SiteSetting {
 
     pub fn get_or_default(conn: &Connection, key: &str, default: &str) -> String {
         Self::get(conn, key).unwrap_or_else(|_| default.to_string())
+    }
+
+    /// "Im Kapellenösch 9, 78628 Rottweil"
+    pub fn practice_address(conn: &Connection) -> String {
+        format!("{}, {} {}", Self::get_or_default(conn, "address_street", "Im Kapellenösch 9"), Self::get_or_default(conn, "address_zip", "78628"), Self::get_or_default(conn, "address_city", "Rottweil"))
     }
 
     pub fn set(conn: &Connection, key: &str, value: &str) -> Result<()> {

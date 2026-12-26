@@ -188,7 +188,7 @@
 .appointment-card:hover {
   box-shadow: 0 4px 16px rgba(112,174,205,0.1);
 }
-.appointment-card.apt-cancelled { opacity: .5; }
+.appointment-card.apt-cancelled { background: var(--off-white); border-style: dashed; }
 .apt-date-badge {
   background: var(--sky-pale);
   border-radius: 12px;
@@ -342,11 +342,9 @@
   margin-bottom: 16px;
 }
 .slots-container {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
   gap: 8px;
-  max-height: 300px;
-  overflow-y: auto;
 }
 .slots-placeholder {
   color: var(--text-light);
@@ -413,7 +411,7 @@
 }
 
 /* Table */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; position: relative; }
 .portal-table {
   width: 100%;
   border-collapse: collapse;
@@ -491,14 +489,14 @@
 .booking-summary{font-weight:600;color:var(--plum-dark);margin-bottom:20px}
 .booking-options .form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .booking-options input,.booking-options select{min-width:0;width:100%}
-.booking-options input[type=checkbox]{width:auto;flex-shrink:0;accent-color:var(--plum)}
+.booking-options input[type=checkbox]{width:20px;height:20px;margin-top:2px;flex-shrink:0;accent-color:var(--plum)}
 .booking-options .checkbox-label{align-items:flex-start;line-height:1.6}
 .booking-privacy{margin:20px 0}
 .booking-honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .booking-confirmation{max-width:70ch;background:var(--white);padding:32px;border-radius:var(--radius)}
 .booking-confirmation h2{font-family:"Cormorant Garamond",serif;font-size:2rem;line-height:1.2;margin-bottom:16px}
 .booking-confirmation p{margin-bottom:16px}
-.booking-confirmation a,.booking-options a{color:var(--plum-dark);text-underline-offset:.2em}
+.booking-confirmation a:not(.btn-primary),.booking-options a{color:var(--plum-dark);text-underline-offset:.2em}
 .cal-day:focus-visible,.slot-btn:focus-visible,.cal-nav:focus-visible{outline:3px solid var(--plum-dark);outline-offset:3px}
 @media(max-width:480px){.booking-options .form-row{grid-template-columns:1fr}.booking-confirmation{padding:24px 20px}}
 
@@ -518,9 +516,58 @@
 .cal-day.today:not(.selected){color:var(--plum-dark);border-color:var(--plum-dark)}
 .calendar-days{gap:4px}
 .portal-main{overflow:visible}
-#reschedule-overlay>div{max-height:calc(100dvh - 32px);overflow-y:auto}
 @media(max-width:480px){.calendar-days{gap:2px}.booking-calendar{padding:16px}.cal-day{min-width:0}.booking-slots{padding:16px}}
 
 .portal-nav-links .nav-admin,.portal-nav-links .nav-logout{color:var(--sky-light)}
 .dash-card-content h2{font-family:'Cormorant Garamond',serif;font-size:1.6rem;line-height:1.2}
 .empty-state h2{font-family:'Cormorant Garamond',serif;font-size:1.5rem;margin-bottom:12px}
+
+/* Buchung: Kontaktweg */
+.booking-contact{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.booking-contact p{margin-bottom:8px}
+.booking-contact-links{display:flex;flex-wrap:wrap;gap:8px}
+.booking-contact-links a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1.5px solid var(--plum);border-radius:50px;color:var(--plum-dark);font-weight:600;text-decoration:none}
+.booking-contact-links a:hover{background:rgba(150,66,121,0.08)}
+/* Die umbrochene Kopfzeile ist mobil höher als das scroll-padding der Seite. */
+@media(max-width:768px){#slots-title,.booking-summary,#error-msg{scroll-margin-top:36px}}
+
+/* UX review (December 2026). */
+.slots-container{color:var(--text-mid)}
+.slots-container .slots-placeholder{grid-column:1/-1}
+.portal-nav :focus-visible{outline-color:var(--white)}
+.portal-nav-links a{color:rgba(255,255,255,.85)}
+/* Cards wrap, so actions never squeeze the date; both actions stay a thumb's width apart. */
+.appointment-card{flex-wrap:wrap}
+.apt-details{min-width:min(100%,12rem)}
+.apt-actions{display:flex;flex-wrap:wrap;gap:12px}
+.apt-date-badge-next{background:var(--sky-dark)}
+.apt-date-badge-next .apt-day{color:var(--white)}
+.btn-cancel,.btn-quiet,.btn-delete{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:50px;font:500 .95rem 'DM Sans',sans-serif;cursor:pointer;text-decoration:none}
+.btn-quiet{background:var(--white);border:1.5px solid var(--sky-dark);color:var(--sky-dark)}
+.btn-quiet:hover{background:var(--sky-pale)}
+.btn-delete{background:#991b1b;border:1.5px solid #991b1b;color:var(--white)}
+.btn-delete:hover{background:#7f1d1d}
+.btn-delete:disabled{opacity:.6;cursor:not-allowed}
+.portal-dialog{margin:auto;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:28px;border:0;border-radius:18px;background:var(--white);color:var(--text)}
+.portal-dialog::backdrop{background:rgba(18,32,42,.6)}
+.portal-dialog h2{font-family:'Cormorant Garamond',serif;font-size:1.6rem;line-height:1.2;margin-bottom:12px}
+.portal-dialog p{margin-bottom:16px}
+.dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:24px}
+.dialog-actions>*{flex:1 1 10rem}
+.dialog-actions .auth-btn{width:auto}
+.portal-section p{margin-bottom:12px;color:var(--text-mid)}
+.portal-section-spaced{margin-top:36px}
+.waitlist-row{flex-wrap:wrap}
+.waitlist-row .form-group{margin:0;flex:0 1 16rem}
+#waitlist-msg{margin:14px 0}
+@media(max-width:768px){.waitlist-row .form-group{flex-basis:auto}}
+.booking-options .checkbox-label{margin:16px 0}
+.booking-facts{margin:0 0 20px}
+.booking-facts>div{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:4px 16px;padding:10px 0;border-bottom:1px solid rgba(26,42,51,.14)}
+.booking-facts dt{color:var(--text-mid)}
+.booking-facts dd{font-weight:500}
+.booking-other{margin:16px 0 0!important;text-align:center}
+.booking-confirmation-contact{max-width:70ch}
+@media(max-width:480px){.booking-facts>div{grid-template-columns:1fr}.portal-dialog{padding:22px 18px}}
+.slot-btn.selected{background:var(--plum-dark);border-color:var(--plum-dark);color:var(--white)}
+#waitlist-form+#waitlist-msg+p{margin-top:12px}

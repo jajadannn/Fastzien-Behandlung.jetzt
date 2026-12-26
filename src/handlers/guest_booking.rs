@@ -78,7 +78,8 @@ fn render_page(tmpl: &Tera, db: &Mutex<Connection>, token: Option<String>) -> Ht
             let surcharge = SiteSetting::get_or_default(&conn,"home_visit_surcharge","15").replace(',',".").parse::<f64>().unwrap_or(15.0);
             let total = price + if request.is_home_visit { surcharge } else { 0.0 };
             ctx.insert("booking_total", &total);
-            ctx.insert("booking_total_display", &format!("{:.2}",total).replace('.',","));
+            ctx.insert("booking_total_display", &crate::display::money(total));
+            insert_schedule(&mut ctx, &conn, &request);
             ctx.insert("guest_request", &request);
         }
     }
@@ -86,6 +87,24 @@ fn render_page(tmpl: &Tera, db: &Mutex<Connection>, token: Option<String>) -> Ht
         Ok(body) => HttpResponse::Ok().insert_header(("Cache-Control", "no-store")).insert_header(("Referrer-Policy", "no-referrer")).content_type("text/html; charset=utf-8").body(body),
         Err(_) => { log::error!("Guest booking template rendering failed"); HttpResponse::InternalServerError().body("Die Buchungsseite ist gerade nicht erreichbar. Bitte rufe mich an.") }
     }
+}
+
+/// Readable date, cancellation deadline and calendar entry for the confirmation page.
+fn insert_schedule(ctx: &mut tera::Context, conn: &Connection, request: &GuestRequest) {
+    use chrono::{Duration, NaiveDateTime, TimeZone};
+    let Ok(start) = NaiveDateTime::parse_from_str(&format!("{} {}", request.date, request.time), "%Y-%m-%d %H:%M") else { return; };
+    let number = |key: &str, default: i64| SiteSetting::get(conn, key).ok().and_then(|v| v.parse::<i64>().ok()).filter(|n| (0..=720).contains(n)).unwrap_or(default);
+    let now = chrono::Utc::now().with_timezone(&chrono_tz::Europe::Berlin).naive_local();
+    let deadline = start - Duration::hours(number("cancellation_hours", 24));
+    ctx.insert("booking_date", &crate::display::long_date(start.date()));
+    ctx.insert("booking_deadline", &format!("{}, {} Uhr", crate::display::long_date(deadline.date()), deadline.format("%H:%M")));
+    ctx.insert("practice_address", &SiteSetting::practice_address(conn));
+    // The consent only matters within the 14-day withdrawal period; one hour of
+    // margin covers the time between opening this page and booking.
+    ctx.insert("needs_early_start", &(start - now < Duration::days(14) + Duration::hours(1)));
+    let utc = |time: NaiveDateTime| chrono_tz::Europe::Berlin.from_local_datetime(&time).earliest().map(|t| t.with_timezone(&chrono::Utc).format("%Y%m%dT%H%M%SZ").to_string()).unwrap_or_default();
+    ctx.insert("booking_start_utc", &utc(start));
+    ctx.insert("booking_end_utc", &utc(start + Duration::minutes(number("appointment_duration_min", 90))));
 }
 
 pub fn validate_form(form: &GuestForm) -> Result<(), &'static str> {
@@ -109,7 +128,7 @@ pub async fn request(form: web::Json<GuestForm>, db: web::Data<Mutex<Connection>
         let conn = db.lock().unwrap_or_else(|e| e.into_inner());
         let duration = SiteSetting::get_or_default(&conn, "appointment_duration_min", "90").parse().unwrap_or(90);
         let pause = SiteSetting::get_or_default(&conn, "appointment_break_min", "0").parse().unwrap_or(0);
-        if !super::booking_handler::valid_booking_window(&form.date, &form.time, duration, pause) {
+        if !super::booking_handler::valid_booking_window(&form.date, &form.time, duration, pause, &crate::hours::OpeningHours::load(&conn)) {
             return HttpResponse::BadRequest().json(serde_json::json!({"error":"Bitte wähle einen freien Termin mindestens 24 Stunden und höchstens 180 Tage im Voraus."}));
         }
         let rate: (i64, i64) = conn.query_row("SELECT COUNT(*), COALESCE(SUM(CASE WHEN email=?1 THEN 1 ELSE 0 END),0) FROM booking_requests WHERE created_at > datetime('now','-1 hour')", [&email], |r| Ok((r.get(0)?,r.get(1)?))).unwrap_or((100, 3));
@@ -119,7 +138,7 @@ pub async fn request(form: web::Json<GuestForm>, db: web::Data<Mutex<Connection>
     let url = format!("{}/buchen/bestaetigen/{}", config.base_url.trim_end_matches('/'), token);
     let service = es.get_ref().clone();
     let name = form.first_name.trim().to_string();
-    let date = NaiveDate::parse_from_str(&form.date, "%Y-%m-%d").unwrap().format("%d.%m.%Y").to_string();
+    let date = crate::display::long_date(NaiveDate::parse_from_str(&form.date, "%Y-%m-%d").unwrap());
     let time = form.time.clone();
     match tokio::task::spawn_blocking(move || service.send_guest_booking_link(&email, &name, &date, &time, &url)).await {
         Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({"success":true,"message":"Prüfe dein E-Mail-Postfach und bestätige deine Buchung innerhalb von 30 Minuten. Bis zur Bestätigung ist der Termin noch nicht reserviert."})),

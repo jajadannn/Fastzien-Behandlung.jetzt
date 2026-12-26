@@ -30,6 +30,10 @@ pub async fn dashboard(
 ) -> HttpResponse {
     if let Err(r) = require_admin(&req, &jwt_secret) { return r; }
 
+    // A reported outage may be over; do not alarm with an old state.
+    let outage = !SiteSetting::get_or_default(&db.lock().unwrap_or_else(|e| e.into_inner()), "calendar_error_since", "").is_empty();
+    if outage { crate::calendar_health::check_quickly(&db).await; }
+
     let conn = db.lock().unwrap_or_else(|e| e.into_inner());
     let customers = Customer::find_all_non_admin(&conn).unwrap_or_default();
     let upcoming = Appointment::find_upcoming_all(&conn).unwrap_or_default();
@@ -206,6 +210,7 @@ pub async fn appointments_page(
 
     let mut ctx = tera::Context::new();
     ctx.insert("appointments", &appointments);
+    ctx.insert("customers", &Customer::find_all_non_admin(&conn).unwrap_or_default());
     ctx.insert("is_admin", &true);
 
     match tmpl.render("admin/appointments.html", &ctx) {
@@ -316,6 +321,7 @@ pub async fn settings_page(
 ) -> HttpResponse {
     if let Err(r) = require_admin(&req, &jwt_secret) { return r; }
 
+    crate::calendar_health::check_quickly(&db).await;
     let conn = db.lock().unwrap_or_else(|e| e.into_inner());
     let settings = SiteSetting::get_all(&conn).unwrap_or_default();
 
@@ -354,6 +360,10 @@ pub async fn api_save_faq(
     jwt_secret: web::Data<String>,
 ) -> HttpResponse {
     if let Err(r) = require_admin(&req, &jwt_secret) { return r; }
+
+    if form.question.trim().is_empty() || form.answer_html.trim().is_empty() {
+        return HttpResponse::BadRequest().json(serde_json::json!({"error":"Bitte Frage und Antwort ausfüllen."}));
+    }
 
     let conn = db.lock().unwrap_or_else(|e| e.into_inner());
     let sort_order = form.sort_order.unwrap_or(0);
@@ -448,6 +458,9 @@ pub async fn api_save_settings(
 ) -> HttpResponse {
     if let Err(r) = require_admin(&req, &jwt_secret) { return r; }
 
+    if ["hours_weekday", "hours_saturday"].iter().any(|key| form.get(*key).is_some_and(|value| !SiteSetting::valid_value(key, value))) {
+        return HttpResponse::BadRequest().json(serde_json::json!({"error":"Bitte schreibe die Öffnungszeiten mit genau einem Zeitraum, zum Beispiel „Mo–Fr 5:00–23:30 Uhr“, oder „Sa geschlossen“. Daraus entstehen die buchbaren Termine."}));
+    }
     if form.iter().any(|(key, value)| !SiteSetting::valid_value(key, value)) {
         return HttpResponse::BadRequest().json(serde_json::json!({"error":"Bitte prüfe die Angaben für Preise, Dauer, Pausen, Stornierungsfrist und Standort (Koordinaten, Regionscode)."}));
     }
@@ -497,7 +510,7 @@ pub async fn api_suggest_appointment(
 
     let es = email_service.get_ref().clone();
     let email = customer.email.clone();
-    let name = customer.full_name();
+    let name = customer.first_name.clone();
     tokio::spawn(async move {
         es.send_appointment_suggestion(&email, &name, &slots_html);
     });
@@ -570,7 +583,7 @@ pub async fn api_cancel_with_suggestions(
 
     let es = email_service.get_ref().clone();
     let email = customer.email.clone();
-    let name = customer.full_name();
+    let name = customer.first_name.clone();
     let start_time = appointment.start_time.clone();
     let cancelled_id = form.appointment_id;
     drop(conn);
@@ -849,7 +862,7 @@ pub async fn api_create_appointment(
             drop(conn);
             tokio::spawn(async move {
                 es.send_appointment_confirmation(&cust_email, &cust_name, &date_str, &time_str, is_home_visit, duration_min);
-                es.send_admin_booking_notification(&admin_email, &cust_name, &cust_phone, &cust_addr, &date_str, &time_str, &notes_owned, is_home_visit);
+                es.send_admin_booking_notification(&admin_email, &cust_name, &cust_phone, &cust_addr, &date_str, &time_str, &notes_owned, is_home_visit, None);
                 if !push_url.is_empty() {
                     match &push_auth {
                         crate::caldav::CalDavAuth::Bearer(tok) =>

@@ -23,26 +23,39 @@
   function choice() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function remember(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* private mode: ask again next visit */ } }
 
-  function banner() {
-    if (document.getElementById('consent-banner')) return;
+  function banner(opener) {
+    var existing = document.getElementById('consent-banner');
+    if (existing) { existing.querySelector('button').focus(); return; }
     var box = document.createElement('div');
     box.id = 'consent-banner';
     box.className = 'consent-banner';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Einwilligung zu Google Ads');
-    box.innerHTML = '<p>Darf Google Ads Cookies setzen? Damit messe ich, ob Besucher über eine Anzeige einen Termin buchen, und Google kann dir passende Anzeigen zeigen (Remarketing). Google erhält dafür Daten über deinen Besuch. '
+    box.innerHTML = '<p>Darf Google Ads Cookies setzen? So sehe ich, ob eine Anzeige zu Buchungen führt. Google erhält Daten über deinen Besuch und kann dir passende Werbung zeigen. '
       + '<a href="/datenschutz#dp-4">Mehr dazu</a></p>'
       + '<div class="consent-actions"><button type="button" data-consent="denied">Ablehnen</button>'
       + '<button type="button" data-consent="granted">Erlauben</button></div>';
-    box.addEventListener('click', function (e) {
-      var v = e.target.getAttribute && e.target.getAttribute('data-consent');
-      if (!v) return;
+    function choose(v) {
       remember(v);
+      var hadFocus = box.contains(document.activeElement);
       box.remove();
+      document.body.style.paddingBottom = '';
+      if (hadFocus) {
+        var target = opener || document.getElementById('main-content');
+        if (target) target.focus({ preventScroll: true });
+      }
       if (v === 'granted') load();
       else if (loaded) window.gtag('consent', 'update', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' });
+    }
+    box.addEventListener('click', function (e) {
+      var v = e.target.getAttribute && e.target.getAttribute('data-consent');
+      if (v) choose(v);
     });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Escape') choose('denied'); });
     document.body.appendChild(box);
+    // Everything behind the banner can still be scrolled into view.
+    document.body.style.paddingBottom = box.offsetHeight + 24 + 'px';
+    if (opener) box.querySelector('button').focus();
   }
 
   // Called by booking.js after a confirmed booking; does nothing without consent.
@@ -66,9 +79,10 @@
     if (c === 'granted') load();
     else if (c !== 'denied') banner();
     document.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('[data-consent-settings]')) return;
+      var opener = e.target.closest && e.target.closest('[data-consent-settings]');
+      if (!opener) return;
       e.preventDefault();
-      banner();
+      banner(opener);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

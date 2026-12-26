@@ -21,6 +21,11 @@ fn escape_html(value: &str) -> String {
     value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\"', "&quot;")
 }
 
+/// "Hallo Lena," or just "Hallo," while the account has no name yet.
+fn greeting(name: &str) -> String {
+    if name.trim().is_empty() { "Hallo,".into() } else { format!("Hallo {},", escape_html(name.trim())) }
+}
+
 fn appointment_duration_text(minutes: i64) -> String {
     if minutes > 0 { format!("ca. {minutes} Minuten") } else { "Wie in deiner Buchung vereinbart".into() }
 }
@@ -31,7 +36,7 @@ pub(crate) fn suggestion_rows(slots: &[String]) -> Result<String, &'static str> 
         let parsed = ["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"]
             .iter().find_map(|format| chrono::NaiveDateTime::parse_from_str(slot,format).ok())
             .ok_or("Bitte gültige Datums- und Uhrzeitangaben für die Vorschläge verwenden.")?;
-        Ok(format!("<p style='margin:8px 0;padding:10px 14px;background:#dff0f7;color:#1a2a33;font-size:15px;'>{} Uhr</p>", parsed.format("%d.%m.%Y %H:%M")))
+        Ok(format!("<p style='margin:8px 0;padding:10px 14px;background:#dff0f7;color:#1a2a33;font-size:15px;'>{} Uhr</p>", parsed.format("%d.%m.%Y, %H:%M")))
     }).collect::<Result<Vec<_>, _>>().map(|rows|rows.join(""))
 }
 
@@ -107,7 +112,7 @@ fn appointment_confirmation_html(name: &str, date: &str, time: &str, is_home_vis
         let body = shell(
             SKY_FROM, SKY_TO, "Termin bestätigt", &preheader,
             &format!(
-                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">Hallo {},</p>
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">
                     Dein Termin f&uuml;r die Gantke&reg; Faszienbehandlung wurde best&auml;tigt:
                 </p>
@@ -115,7 +120,7 @@ fn appointment_confirmation_html(name: &str, date: &str, time: &str, is_home_vis
                 <p style="color: #6a8fa0; font-size: 13px; margin: 0;">
                     F&uuml;r Absagen und &Auml;nderungen erreichst du mich telefonisch oder per E-Mail. Mit einem eingerichteten Kundenkonto kannst du Termine auch im Portal verwalten.
                 </p>"#,
-                escape_html(name), info_card(&rows)
+                greeting(name), info_card(&rows)
             ),
         );
 
@@ -147,10 +152,10 @@ impl EmailService {
     pub fn send_guest_booking_link(&self, to_email: &str, name: &str, date: &str, time: &str, url: &str) -> Result<(), String> {
         let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
         let body = shell(SKY_FROM, SKY_TO, "Deine Buchung bestätigen", "Ein Schritt fehlt noch: bestätige deinen Termin.",
-            &format!(r#"<p style="color:#1a2a33;font-size:16px;line-height:1.7;">Hallo {},</p>
+            &format!(r#"<p style="color:#1a2a33;font-size:16px;line-height:1.7;">{}</p>
             <p style="color:#3d5a6b;font-size:15px;line-height:1.7;">du möchtest am <strong>{} um {} Uhr</strong> eine Sitzung buchen. Öffne den folgenden Link und bestätige deine Buchung dort innerhalb von 30 Minuten.</p>
             <p style="color:#3d5a6b;font-size:15px;line-height:1.7;">Bis zur Bestätigung ist der Termin noch nicht reserviert. Es ist keine Registrierung erforderlich.</p>{}
-            <p style="color:#3d5a6b;font-size:13px;line-height:1.7;">Falls du keine Buchung angefragt hast, ignoriere diese E-Mail. Es wird dann kein Termin gebucht.</p>"#, escape(name), escape(date), escape(time), cta_button(url, "Buchung prüfen")));
+            <p style="color:#3d5a6b;font-size:13px;line-height:1.7;">Falls du keine Buchung angefragt hast, ignoriere diese E-Mail. Es wird dann kein Termin gebucht.</p>"#, greeting(name), escape(date), escape(time), cta_button(url, "Buchung prüfen")));
         self.send_html(to_email, "", "Deinen Termin bei Thilo Seifried bestätigen", &body)
     }
     pub fn new(config: &Config) -> Self {
@@ -191,7 +196,7 @@ impl EmailService {
 
     #[allow(dead_code)]
     pub fn send_welcome(&self, to_email: &str, first_name: &str) {
-        let display = if first_name.is_empty() { "Neuer Kunde" } else { first_name };
+        let heading = if first_name.is_empty() { "Willkommen!".to_owned() } else { format!("Willkommen, {first_name}!") };
         let subject = "Willkommen bei Faszienbehandlung Thilo Seifried";
         let intro = format!(
             r#"<p style="color: #1a2a33; font-size: 16px; line-height: 1.7; margin: 0 0 16px;">
@@ -204,7 +209,7 @@ impl EmailService {
             cta_button("https://faszienbehandlung.jetzt/portal", "Zum Kundenportal")
         );
         let body = shell(
-            SKY_FROM, SKY_TO, &format!("Willkommen, {}!", display),
+            SKY_FROM, SKY_TO, &heading,
             "Dein Kundenportal ist bereit &ndash; buche jetzt deinen ersten Termin.",
             &intro,
         );
@@ -223,19 +228,74 @@ impl EmailService {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn send_appointment_rescheduled(&self, to_email: &str, name: &str, old_time: &str, date: &str, time: &str, is_home_visit: bool, duration_min: i64) {
+        let mut rows = String::new();
+        rows.push_str(&info_row("Neuer Termin", &format!("<strong>{} um {} Uhr</strong>", escape_html(date), escape_html(time))));
+        rows.push_str(&info_row("Bisher", &escape_html(old_time)));
+        rows.push_str(&info_row("Dauer", &appointment_duration_text(duration_min)));
+        rows.push_str(&info_row("Ort", if is_home_visit { "Hausbesuch" } else { "Praxis" }));
+        let body = shell(
+            SKY_FROM, SKY_TO, "Termin verschoben", &format!("Dein neuer Termin: {} um {} Uhr.", date, time),
+            &format!(
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
+                <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">dein Termin ist verschoben. Alles andere aus deiner Buchung bleibt gleich.</p>
+                {}"#,
+                greeting(name), info_card(&rows)
+            ),
+        );
+        if let Err(e) = self.send_html(to_email, name, &format!("Termin verschoben \u{2013} {}", date), &body) {
+            error!("Failed to send reschedule confirmation: {}", e);
+        }
+    }
+
+    /// Goes to the new address; the change takes effect when the link is opened.
+    pub fn send_email_change_link(&self, to_email: &str, name: &str, url: &str) {
+        let body = shell(
+            SKY_FROM, SKY_TO, "Neue E-Mail-Adresse bestätigen", "Ein Klick, dann gilt deine neue Adresse.",
+            &format!(
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
+                <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">du möchtest diese Adresse für dein Kundenkonto verwenden. Bestätige sie innerhalb von 24 Stunden. Bis dahin gilt deine bisherige Adresse.</p>
+                {}
+                <p style="color: #6a8fa0; font-size: 13px; margin: 0;">Falls du das nicht warst, ignoriere diese E-Mail. Es ändert sich dann nichts.</p>"#,
+                greeting(name), cta_button(url, "Adresse bestätigen")
+            ),
+        );
+        if let Err(e) = self.send_html(to_email, name, "Neue E-Mail-Adresse bestätigen \u{2013} Faszienbehandlung", &body) {
+            error!("Failed to send email change link: {}", e);
+        }
+    }
+
+    /// Warns the current address, so a stolen session cannot take over an account unnoticed.
+    pub fn send_email_change_notice(&self, to_email: &str, name: &str, new_email: &str) {
+        let body = shell(
+            SKY_FROM, SKY_TO, "Deine E-Mail-Adresse soll geändert werden", "Warst du das nicht? Dann ändere bitte dein Passwort.",
+            &format!(
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
+                <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0 0 12px;">für dein Kundenkonto wurde eine neue E-Mail-Adresse angefragt: <strong>{}</strong>. Sie gilt erst, wenn sie bestätigt wird.</p>
+                <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">Warst du das nicht? Dann setze dein Passwort zurück. Damit verfällt auch die angefragte Änderung.</p>
+                {}"#,
+                greeting(name), escape_html(new_email), cta_button("https://faszienbehandlung.jetzt/reset-password", "Passwort zurücksetzen")
+            ),
+        );
+        if let Err(e) = self.send_html(to_email, name, "Änderung deiner E-Mail-Adresse angefragt \u{2013} Faszienbehandlung", &body) {
+            error!("Failed to send email change notice: {}", e);
+        }
+    }
+
     pub fn send_appointment_cancellation(&self, to_email: &str, name: &str, date: &str, time: &str) {
         let subject = format!("Termin storniert \u{2013} {}", date);
         let preheader = format!("Dein Termin am {} wurde storniert.", date);
         let body = shell(
             PLUM_FROM, PLUM_TO, "Termin storniert", &preheader,
             &format!(
-                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">Hallo {},</p>
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">
-                    Dein Termin am {} um {} wurde erfolgreich storniert.
+                    Dein Termin am {} um {} Uhr ist storniert.
                 </p>
                 {}"#,
-                escape_html(name), escape_html(date), escape_html(time),
-                cta_button("https://faszienbehandlung.jetzt/portal/book", "Neuen Termin buchen")
+                greeting(name), escape_html(date), escape_html(time),
+                cta_button("https://faszienbehandlung.jetzt/buchen", "Neuen Termin buchen")
             ),
         );
 
@@ -250,17 +310,17 @@ impl EmailService {
             PLUM_FROM, PLUM_TO, "Termin\u{e4}nderung n\u{f6}tig",
             "Ich muss unseren Termin leider verschieben \u{2013} hier alternative Vorschläge.",
             &format!(
-                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">Hallo {},</p>
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0 0 12px;">
-                    Leider muss ich unseren Termin am <strong>{} um {}</strong> kurzfristig absagen.
+                    Leider muss ich unseren Termin am <strong>{} um {} Uhr</strong> absagen.
                 </p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">
                     Hier sind alternative Terminvorschläge, die noch nicht reserviert sind. Bitte lass mich wissen, ob einer davon f&uuml;r dich in Frage kommt, oder ob wir einen anderen Termin finden sollen:
                 </p>
                 <div style="margin: 20px 0;">{}</div>
                 {}"#,
-                escape_html(name), escape_html(date), escape_html(time), slots_html,
-                cta_button("https://faszienbehandlung.jetzt/portal/book", "Alternativen Termin buchen")
+                greeting(name), escape_html(date), escape_html(time), slots_html,
+                cta_button("https://faszienbehandlung.jetzt/buchen", "Alternativen Termin buchen")
             ),
         );
 
@@ -275,7 +335,7 @@ impl EmailService {
             SKY_FROM, SKY_TO, "Passwort zur\u{fc}cksetzen",
             "Setze dein Passwort mit einem Klick zur\u{fc}ck.",
             &format!(
-                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">Hallo {},</p>
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">
                     Klicke auf den folgenden Link, um dein Passwort zur&uuml;ckzusetzen. Der Link ist 1 Stunde g&uuml;ltig.
                 </p>
@@ -283,7 +343,7 @@ impl EmailService {
                 <p style="color: #6a8fa0; font-size: 13px; margin: 0;">
                     Falls du diese Anfrage nicht gestellt hast, ignoriere diese E-Mail.
                 </p>"#,
-                escape_html(name), cta_button(reset_url, "Passwort zur\u{fc}cksetzen")
+                greeting(name), cta_button(reset_url, "Passwort zur\u{fc}cksetzen")
             ),
         );
 
@@ -294,10 +354,10 @@ impl EmailService {
 
     /// Sent to customer after registration so they can confirm their e-mail address.
     pub fn send_email_verification(&self, to_email: &str, name: &str, verify_url: &str) {
-        let display = if name.is_empty() { "Neuer Kunde" } else { name };
+        let heading = if name.is_empty() { "Willkommen!".to_owned() } else { format!("Willkommen, {name}!") };
         let subject = "E-Mail best\u{e4}tigen \u{2013} Faszienbehandlung Thilo Seifried";
         let body = shell(
-            SKY_FROM, SKY_TO, &format!("Willkommen, {}!", display),
+            SKY_FROM, SKY_TO, &heading,
             "Bitte best\u{e4}tige deine E-Mail-Adresse, um dein Konto zu aktivieren.",
             &format!(
                 r#"<p style="color: #1a2a33; font-size: 16px; line-height: 1.7; margin: 0 0 16px;">
@@ -332,6 +392,7 @@ impl EmailService {
         time_str: &str,
         notes: &str,
         is_home_visit: bool,
+        moved_from: Option<&str>,
     ) {
         let visit_label = if is_home_visit { "Hausbesuch" } else { "Praxis" };
         let mut rows = String::new();
@@ -344,15 +405,19 @@ impl EmailService {
         if !notes.is_empty() {
             rows.push_str(&info_row("Notiz", &escape_html(notes)));
         }
-        let subject = format!("Neue Buchung: {} am {}", customer_name, date_str);
-        let preheader = format!("{} hat einen Termin am {} gebucht.", customer_name, date_str);
+        if let Some(old) = moved_from { rows.push_str(&info_row("Bisher", &escape_html(old))); }
+        let (subject, heading, preheader, intro) = if moved_from.is_some() {
+            (format!("Termin verschoben: {} auf {}", customer_name, date_str), "Termin verschoben", format!("{} hat den Termin auf den {} verschoben.", customer_name, date_str), "Ein Kunde hat seinen Termin verschoben. Neuer Termin:")
+        } else {
+            (format!("Neue Buchung: {} am {}", customer_name, date_str), "Neue Terminbuchung", format!("{} hat einen Termin am {} gebucht.", customer_name, date_str), "Ein Kunde hat soeben einen Termin gebucht:")
+        };
         let body = shell(
-            SKY_FROM, SKY_TO, "Neue Terminbuchung", &preheader,
+            SKY_FROM, SKY_TO, heading, &preheader,
             &format!(
-                r#"<p style="color: #3d5a6b; font-size: 15px; margin: 0;">Ein Kunde hat soeben einen Termin gebucht:</p>
+                r#"<p style="color: #3d5a6b; font-size: 15px; margin: 0;">{}</p>
                 {}
                 {}"#,
-                info_card(&rows),
+                intro, info_card(&rows),
                 cta_button("https://faszienbehandlung.jetzt/admin", "Admin-Bereich \u{f6}ffnen")
             ),
         );
@@ -363,11 +428,11 @@ impl EmailService {
     }
 
     /// 24h reminder sent to customer before appointment.
-    pub fn send_appointment_reminder(&self, to_email: &str, name: &str, date: &str, time: &str, is_home_visit: bool, duration_min: i64) {
+    pub fn send_appointment_reminder(&self, to_email: &str, name: &str, date: &str, time: &str, is_home_visit: bool, practice_address: &str, duration_min: i64) {
         let location = if is_home_visit {
             "Hausbesuch \u{2013} Thilo kommt zu dir".to_string()
         } else {
-            "Praxis – die aktuelle Anschrift findest du in den Anbieterangaben".to_string()
+            format!("Praxis, {}", escape_html(practice_address))
         };
         let mut rows = String::new();
         rows.push_str(&info_row("Datum", &escape_html(date)));
@@ -379,7 +444,7 @@ impl EmailService {
         let body = shell(
             SKY_FROM, SKY_TO, "Erinnerung: Termin morgen", &preheader,
             &format!(
-                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">Hallo {},</p>
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">
                     Dein Termin bei Faszienbehandlung Thilo Seifried ist morgen:
                 </p>
@@ -387,7 +452,7 @@ impl EmailService {
                 <p style="color: #6a8fa0; font-size: 13px; margin: 0;">
                     Trage am Behandlungstag bitte bequeme Kleidung.
                 </p>"#,
-                escape_html(name), info_card(&rows)
+                greeting(name), info_card(&rows)
             ),
         );
 
@@ -403,7 +468,7 @@ impl EmailService {
         let body = shell(
             SKY_FROM, SKY_TO, "Ein Termin ist frei!", &preheader,
             &format!(
-                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">Hallo {},</p>
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0 0 12px;">
                     Du stehst auf der Warteliste f&uuml;r den <strong>{}</strong> &ndash; und es ist gerade ein Termin freigeworden!
                 </p>
@@ -411,7 +476,7 @@ impl EmailService {
                     Bitte schnell sein &ndash; Termine werden nach dem Erstgebucht-Prinzip vergeben:
                 </p>
                 {}"#,
-                escape_html(name), escape_html(date),
+                greeting(name), escape_html(date),
                 cta_button("https://faszienbehandlung.jetzt/portal/book", "Jetzt Termin buchen")
             ),
         );
@@ -427,14 +492,14 @@ impl EmailService {
             SKY_FROM, SKY_TO, "Terminvorschl\u{e4}ge f\u{fc}r dich",
             "Unverbindliche Terminvorschläge für dich – die Verfügbarkeit prüfst du im Kalender.",
             &format!(
-                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">Hallo {},</p>
+                r#"<p style="color: #1a2a33; font-size: 16px; margin: 0 0 12px;">{}</p>
                 <p style="color: #3d5a6b; font-size: 15px; line-height: 1.7; margin: 0;">
-                    Die folgenden Termine schlage ich dir vor. Sie sind noch nicht reserviert. Prüfe die Verfügbarkeit im Kalender und buche einen passenden Termin über dein Kundenportal:
+                    Die folgenden Termine schlage ich dir vor. Sie sind noch nicht reserviert. Prüfe die Verfügbarkeit im Kalender und buche dort den passenden:
                 </p>
                 <div style="margin: 20px 0;">{}</div>
                 {}"#,
-                escape_html(name), slots_html,
-                cta_button("https://faszienbehandlung.jetzt/portal/book", "Termin buchen")
+                greeting(name), slots_html,
+                cta_button("https://faszienbehandlung.jetzt/buchen", "Termin buchen")
             ),
         );
 
@@ -496,7 +561,7 @@ mod notice_tests {
     #[test]
     fn suggestion_input_is_a_bounded_datetime_list_not_html() {
         let rows = suggestion_rows(&["2026-11-02T16:30".into(),"2026-11-03 17:00:00".into()]).unwrap();
-        assert!(rows.contains("02.11.2026 16:30 Uhr"));
+        assert!(rows.contains("02.11.2026, 16:30 Uhr"));
         assert!(suggestion_rows(&["<img src=x onerror=alert(1)>".into()]).is_err());
         assert!(suggestion_rows(&["2026-02-30T16:00".into()]).is_err());
         assert!(suggestion_rows(&vec!["2026-11-02T16:30".into();9]).is_err());

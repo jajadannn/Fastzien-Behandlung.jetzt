@@ -33,7 +33,7 @@ fn profile_incomplete_response(tmpl: &Tera, customer: &Customer, is_admin: bool)
     let mut ctx = tera::Context::new();
     ctx.insert("customer", customer);
     ctx.insert("is_admin", &is_admin);
-    ctx.insert("profile_incomplete", &true);
+    ctx.insert("profile_incomplete", &(customer.first_name.is_empty() || customer.last_name.is_empty()));
     match tmpl.render("customer/profile.html", &ctx) {
         Ok(body) => HttpResponse::Ok().content_type("text/html; charset=utf-8").body(body),
         Err(_) => super::api::internal_error("render page"),
@@ -196,7 +196,7 @@ pub async fn profile_page(
     let mut ctx = tera::Context::new();
     ctx.insert("customer", &customer);
     ctx.insert("is_admin", &claims.is_admin);
-    ctx.insert("profile_incomplete", &customer.first_name.is_empty());
+    ctx.insert("profile_incomplete", &(customer.first_name.is_empty() || customer.last_name.is_empty()));
 
     match tmpl.render("customer/profile.html", &ctx) {
         Ok(body) => HttpResponse::Ok().content_type("text/html; charset=utf-8").body(body),
@@ -347,31 +347,21 @@ pub async fn api_change_email(
         return HttpResponse::Conflict().json(serde_json::json!({"error": "Diese E-Mail-Adresse wird bereits verwendet"}));
     }
 
-    let token = match auth::create_token(customer.id, email, customer.is_admin, &customer.password_hash, &jwt_secret, config.jwt_expiry_hours) {
-        Ok(token) => token,
-        Err(_) => return HttpResponse::InternalServerError().json(serde_json::json!({"error": "E-Mail konnte nicht geändert werden."})),
-    };
     let verification_token = uuid::Uuid::new_v4().to_string();
     let expires = (chrono::Utc::now() + chrono::Duration::hours(24)).format("%Y-%m-%d %H:%M:%S").to_string();
-    let tx = match conn.unchecked_transaction() {
-        Ok(tx) => tx,
-        Err(_) => return HttpResponse::InternalServerError().json(serde_json::json!({"error": "E-Mail konnte nicht geändert werden."})),
-    };
-    if Customer::update_email(&tx, claims.sub, email).is_err()
-        || Customer::set_verification_token(&tx, claims.sub, &verification_token, &expires).is_err() {
-        return HttpResponse::InternalServerError().json(serde_json::json!({"error": "E-Mail konnte nicht geändert werden."}));
-    }
-    if tx.commit().is_err() {
+    if Customer::request_email_change(&conn, claims.sub, email, &verification_token, &expires).is_err() {
         return HttpResponse::InternalServerError().json(serde_json::json!({"error": "E-Mail konnte nicht geändert werden."}));
     }
     drop(conn);
     let verify_url = format!("{}/verify-email/{}", config.base_url.trim_end_matches('/'), verification_token);
     let es = email_service.get_ref().clone();
     let email = email.to_owned();
-    tokio::spawn(async move {
-        es.send_email_verification(&email, &customer.first_name, &verify_url);
+    let message = format!("Fast fertig: Öffne den Link in der E-Mail an {email}. Bis dahin meldest du dich weiter mit {} an.", customer.email);
+    tokio::task::spawn_blocking(move || {
+        es.send_email_change_link(&email, &customer.first_name, &verify_url);
+        es.send_email_change_notice(&customer.email, &customer.first_name, &email);
     });
-    HttpResponse::Ok().cookie(auth::auth_cookie(&token, &config)).json(serde_json::json!({"success": true}))
+    HttpResponse::Ok().json(serde_json::json!({"success": true, "message": message}))
 }
 
 fn customer_data_export(conn: &Connection, customer_id: i64) -> rusqlite::Result<serde_json::Value> {
@@ -551,15 +541,13 @@ pub async fn api_invoice(
         .unwrap_or_else(|| "Faszienbehandlung".to_string());
 
     let payment_type_label = match payment.payment_type.as_str() {
-        "pack" => "10er-Karte (Einzelsitzung)",
+        "pack" => "Sitzung aus Paketguthaben",
         _ => "Einzelsitzung",
     };
 
     let invoice_date = payment.paid_at.as_deref()
-        .and_then(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").ok())
-        .or_else(|| chrono::NaiveDateTime::parse_from_str(&payment.created_at, "%Y-%m-%d %H:%M:%S").ok())
-        .map(|dt| dt.format("%d.%m.%Y").to_string())
-        .unwrap_or_else(|| "–".to_string());
+        .map(|paid| crate::display::from_utc(paid, "%d.%m.%Y"))
+        .unwrap_or_else(|| crate::display::from_utc(&payment.created_at, "%d.%m.%Y"));
 
     let customer_address = if customer.street.is_empty() {
         customer.city.clone()
@@ -572,6 +560,7 @@ pub async fn api_invoice(
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rechnung #{}</title>
 <style>
   body {{ font-family: 'Segoe UI', sans-serif; max-width: 700px; margin: 40px auto; color: #1a2a33; }}
@@ -616,13 +605,13 @@ pub async fn api_invoice(
     <tr>
       <td>{}</td>
       <td>{}</td>
-      <td>{:.2} €</td>
+      <td>{}</td>
     </tr>
   </tbody>
   <tfoot>
     <tr class="total-row">
       <td colspan="2">Gesamtbetrag*</td>
-      <td>{:.2} €</td>
+      <td>{}</td>
     </tr>
   </tfoot>
 </table>
@@ -647,8 +636,8 @@ pub async fn api_invoice(
         escape(&customer.email),
         escape(&appointment_info),
         payment_type_label,
-        payment.amount,
-        payment.amount,
+        crate::display::money(payment.amount),
+        crate::display::money(payment.amount),
         escape(address_street), escape(address_zip), escape(address_city), escape(phone),
     );
 
@@ -819,6 +808,52 @@ mod security_tests {
         assert_eq!(customer.email,"owner@example.test");
         assert_eq!(customer.first_name,"owner");
         assert_eq!(Appointment::find_by_id(&conn,appointment).unwrap().unwrap().status,"confirmed");
+    }
+
+    #[actix_web::test]
+    async fn email_change_takes_effect_only_after_the_new_mailbox_confirms_it() {
+        use actix_web::{test,App};
+        let (conn,owner,_) = export_fixture();
+        let hash = bcrypt::hash("right-password",4).unwrap();
+        conn.execute("UPDATE customers SET password_hash=?1 WHERE id=?2",rusqlite::params![hash,owner]).unwrap();
+        let db = web::Data::new(Mutex::new(conn));
+        let config = crate::auth::test_support::config();
+        let token = crate::auth::create_token(owner,"owner@example.test",false,&hash,&config.jwt_secret,24).unwrap();
+        let mut tera = Tera::default();
+        tera.add_raw_template("auth/verify_email_result.html","{{ success }} {{ message }}").unwrap();
+        let app = test::init_service(App::new().app_data(db.clone()).app_data(web::Data::new(tera))
+            .app_data(web::Data::new(config.jwt_secret.clone())).app_data(web::Data::new(crate::email::EmailService::new(&config))).app_data(web::Data::new(config))
+            .route("/api/customer/change-email",web::post().to(api_change_email))
+            .route("/verify-email/{token}",web::get().to(crate::handlers::auth_handler::verify_email_page))).await;
+        let change = |password: &str| test::TestRequest::post().uri("/api/customer/change-email").cookie(actix_web::cookie::Cookie::new("auth_token",token.clone()))
+            .set_json(serde_json::json!({"new_email":"new@example.test","password":password})).to_request();
+        let link = || db.lock().unwrap().query_row("SELECT verification_token FROM customers WHERE id=?1",[owner],|r|r.get::<_,Option<String>>(0)).unwrap();
+        let email = || { let c = Customer::find_by_id(&db.lock().unwrap(),owner).unwrap().unwrap(); (c.email,c.email_verified) };
+
+        assert_eq!(test::call_service(&app,change("wrong")).await.status(),actix_web::http::StatusCode::UNAUTHORIZED);
+        assert!(link().is_none());
+        assert_eq!(test::call_service(&app,change("right-password")).await.status(),actix_web::http::StatusCode::OK);
+        assert_eq!(email(),("owner@example.test".into(),true));
+
+        // A password reset cancels the pending change together with its link.
+        let first = link().unwrap();
+        Customer::update_password(&db.lock().unwrap(),owner,&hash).unwrap();
+        let open = |token: String| test::TestRequest::get().uri(&format!("/verify-email/{token}")).to_request();
+        test::call_service(&app,open(first)).await;
+        assert_eq!(email(),("owner@example.test".into(),true));
+
+        // Another account took the address in the meantime.
+        test::call_service(&app,change("right-password")).await;
+        db.lock().unwrap().execute("UPDATE customers SET email='new@example.test' WHERE id!=?1",[owner]).unwrap();
+        let body = test::call_and_read_body(&app,open(link().unwrap())).await;
+        assert!(std::str::from_utf8(&body).unwrap().starts_with("false"));
+        assert_eq!(email().0,"owner@example.test");
+        db.lock().unwrap().execute("UPDATE customers SET email='other@example.test' WHERE id!=?1",[owner]).unwrap();
+
+        let body = test::call_and_read_body(&app,open(link().unwrap())).await;
+        assert!(std::str::from_utf8(&body).unwrap().starts_with("true"));
+        assert_eq!(email(),("new@example.test".into(),true));
+        assert!(link().is_none());
     }
 
     #[actix_web::test]

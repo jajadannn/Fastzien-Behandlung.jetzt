@@ -215,8 +215,12 @@ impl Customer {
 
     pub fn update_password(conn: &Connection, id: i64, password_hash: &str) -> Result<()> {
         conn.execute(
+            // Also drops an unconfirmed e-mail change: a stolen session must not
+            // survive the owner's password reset that way.
             "UPDATE customers SET password_hash = ?1, reset_token = NULL,
-             reset_token_expires = NULL, updated_at = datetime('now') WHERE id = ?2",
+             reset_token_expires = NULL,
+             verification_token = CASE WHEN pending_email IS NULL THEN verification_token END,
+             pending_email = NULL, updated_at = datetime('now') WHERE id = ?2",
             params![password_hash, id],
         )?;
         Ok(())
@@ -225,7 +229,7 @@ impl Customer {
     pub fn update_email(conn: &Connection, id: i64, email: &str) -> Result<()> {
         conn.execute(
             "UPDATE customers SET email = ?1, email_verified = 0,
-             verification_token = NULL, verification_token_expires = NULL,
+             verification_token = NULL, verification_token_expires = NULL, pending_email = NULL,
              reset_token = NULL, reset_token_expires = NULL,
              updated_at = datetime('now') WHERE id = ?2",
             params![email, id],
@@ -247,6 +251,30 @@ impl Customer {
             params![token, expires, id],
         )?;
         Ok(())
+    }
+
+    /// Remembers the new address; the account keeps its old one until the link is opened.
+    pub fn request_email_change(conn: &Connection, id: i64, email: &str, token: &str, expires: &str) -> Result<()> {
+        conn.execute(
+            "UPDATE customers SET pending_email = ?1, verification_token = ?2, verification_token_expires = ?3 WHERE id = ?4",
+            params![email, token, expires, id],
+        )?;
+        Ok(())
+    }
+
+    pub fn pending_email(conn: &Connection, id: i64) -> Result<Option<String>> {
+        conn.query_row("SELECT pending_email FROM customers WHERE id = ?1", [id], |row| row.get(0))
+    }
+
+    /// Applies a requested change after the new mailbox confirmed it. False if
+    /// another account took the address in the meantime.
+    pub fn confirm_email_change(conn: &Connection, id: i64, email: &str) -> Result<bool> {
+        let tx = conn.unchecked_transaction()?;
+        if Self::find_by_email(&tx, email)?.is_some_and(|other| other.id != id) { return Ok(false); }
+        Self::update_email(&tx, id, email)?;
+        Self::mark_email_verified(&tx, id)?;
+        tx.commit()?;
+        Ok(true)
     }
 
     pub fn mark_email_verified(conn: &Connection, id: i64) -> Result<()> {

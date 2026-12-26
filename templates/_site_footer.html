@@ -1,0 +1,27 @@
+  {%- set f_city = settings.address_city | default(value="Rottweil") %}
+  {%- set f_short = settings.location_short | default(value="") %}{% if not f_short %}{% set f_short = f_city %}{% endif %}
+  {%- set f_area = settings.service_area | default(value="") %}
+  <footer class="footer footer-airy">
+      <div class="footer-grid">
+        <div class="footer-col"><h3>Kontakt</h3><address>
+            Thilo Seifried<br>
+            {{ settings.address_street | default(value="Im Kapellenösch 9") }}<br>
+            {{ settings.address_zip | default(value="78628") }} {{ f_city }}<br><br>
+            <a href="tel:{{ settings.phone_raw | default(value='+4915234007225') }}">{{ settings.phone | default(value="+49 152 34 00 72 25") }}</a><br>
+            <a href="mailto:{{ settings.email_contact | default(value='termin@faszienbehandlung.jetzt') }}">{{ settings.email_contact | default(value="termin@faszienbehandlung.jetzt") }}</a>
+          </address></div>
+        <div class="footer-col"><h3>Termine</h3><p>{{ settings.hours_weekday | default(value="Mo–Fr 5:00–23:30 Uhr") }}<br>{{ settings.hours_saturday | default(value="Sa 5:00–23:30 Uhr") }}<br>So: geschlossen</p></div>
+        <div class="footer-col"><h3>Einzugsgebiet</h3><p>Praxis: {{ f_short }}{% if f_area %}<br>Hausbesuche: {{ f_area }}{% endif %}</p></div>
+        <div class="footer-col"><h3>Navigation</h3><p>
+            <a href="/ueber-mich">Über mich</a><br>
+            <a href="/#ablauf">Ablauf</a><br>
+            <a href="/#preise">Preise</a><br>
+            <a href="/unternehmen">Unternehmen</a><br>
+            <a href="/#faq">FAQ</a>
+          </p></div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Thilo Seifried · Gantke® Faszienbehandlung · {{ f_short }}</span>
+        {% include "_footer_legal.html" %}
+      </div>
+    </footer>
